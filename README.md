@@ -127,9 +127,15 @@ The scgi server must run before the controller is added. Use one of:
   connection can also be changed with **Reconfigure** in the menu of the entry,
   in both directions.
 - **IP address changes are followed.** Controllers added without an IP address
-  are found by broadcast. For a controller with a fixed IP address, the new
-  address is stored when the search, DHCP or a frame from the controller shows
-  it.
+  are searched by broadcast again when they stop answering. For a controller
+  with a fixed IP address, the search, DHCP or a frame from the controller
+  shows the new address. It is only stored if the controller doesn't answer
+  at its old address twice, 2 minutes apart, and answers at the new one.
+  So no other device can take the place of a controller that is running or
+  restarting. If the controller is gone longer (switched off, cable
+  unplugged), a device in the network could still take its address: A-bus
+  can't tell a fake answer from a real one. A DHCP reservation in the router
+  avoids the change, and the protection below applies.
 - **A new program is picked up.** When a new program is sent to the
   controller, the entry is reloaded, so entities, units and button events
   match the new program.
@@ -138,6 +144,13 @@ The scgi server must run before the controller is added. Use one of:
   once. Button presses become `event` entities (disabled by default, enable
   the inputs you use). After an event, all values are read again (at most once
   a second), so states don't wait for the next poll. Needs UDP port 8442.
+  Only frames from the controller's address are used, at most 10 button
+  events a second.
+- **A-bus has no real protection.** The password is short and sent unencrypted,
+  and any device in the network can send frames. Keep the controllers and
+  Home Assistant in a trusted network (or a separate VLAN), and don't use
+  button events alone for doors, locks or alarm systems in a network that
+  guests or other devices share.
 
 ## Entities
 

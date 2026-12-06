@@ -17,6 +17,7 @@ from custom_components.hiq.const import DOMAIN
 from custom_components.hiq.transport import async_current_transport
 
 from .const import NAD, UNIQUE_ID
+from .common import confirm_ip_move
 from .fake_abus import direct_entry
 from .test_consistency import INTEGRATION
 
@@ -30,7 +31,8 @@ async def _dhcp(hass: HomeAssistant, ip: str = "127.0.0.1") -> dict:
         context={"source": config_entries.SOURCE_DHCP},
         data=DhcpServiceInfo(ip=ip, hostname="", macaddress=MAC),
     )
-    await hass.async_block_till_done()
+    # a new IP of an entry is checked in a background task
+    await hass.async_block_till_done(wait_background_tasks=True)
     return result
 
 
@@ -89,11 +91,12 @@ async def test_dhcp_not_offered(
 async def test_dhcp_updates_static_ip(
     hass: HomeAssistant, hiq_controller: FakeAbusController
 ) -> None:
-    """Test a new DHCP address of a direct entry is stored."""
+    """Test a new DHCP address is stored, the old one doesn't answer."""
     entry = direct_entry(ip_address="127.0.0.9")
     entry.add_to_hass(hass)
 
     result = await _dhcp(hass)
+    await confirm_ip_move(hass)
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"

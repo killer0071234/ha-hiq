@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+from collections import deque
 from collections.abc import Callable, Iterable
 from cybro import Cybro
 from cybro import CybroDirect
@@ -30,6 +32,7 @@ from .const import CONNECTION_DIRECT
 from .const import DEFAULT_HOST
 from .const import DOMAIN
 from .const import HIQ_SOCKET
+from .const import INPUT_EVENT_LIMIT
 from .const import INPUT_EVENT_TYPES
 from .const import LOGGER
 from .const import SCAN_INTERVAL
@@ -88,6 +91,10 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         self._var_users: dict[str, int] = {}
         # event entities of the button inputs, by input number
         self._input_listeners: dict[int, Callable[[str], None]] = {}
+        # times of the last input events, for INPUT_EVENT_LIMIT
+        self._event_times: deque[float] = deque(maxlen=INPUT_EVENT_LIMIT)
+        # IP the controller last answered from (direct connection)
+        self._controller_ip: str | None = None
         self.has_socket = False
         # transfer time of the controller's program, a new one reloads the entry
         self._program_timestamp: str | None = None
@@ -116,6 +123,8 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
                 f"Invalid response from {self._target}: {error}"
             ) from error
 
+        if isinstance(self.cybro, CybroDirect):
+            self._controller_ip = self.cybro.client.ip
         self._check_program(device)
         return device
 
@@ -183,16 +192,43 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         """Handle a socket 1 message, refresh the values a second later."""
         values = message.values
         LOGGER.debug("c%s sent socket %s: %s", message.nad, message.socket_id, values)
+        # the NAD can be forged by any device on the network: only frames from
+        # the controller's address are used (A-bus port, the IP it answers on)
+        client = self.cybro.client
+        if message.addr != (self._controller_ip, client.port):
+            if not client.static_ip:
+                # cybro took the sender's IP, the polls stay with the controller
+                # (if it really moved, a poll times out and broadcasts again)
+                client.ip = self._controller_ip
+            LOGGER.debug(
+                "Socket from c%s at %s:%s dropped, the controller is at %s",
+                message.nad,
+                *message.addr,
+                self._controller_ip,
+            )
+            return
         # socket_req only makes the program send the socket, it is not checked;
-        # input events are those of the controller's own inputs
+        # input events are those of the controller's own inputs (socket_from is
+        # set by the sender, it doesn't check who sent the frame)
         if (
             values["socket_command"] == SOCKET_INPUT_EVENT
             and values["socket_from"] == message.nad
             and (listener := self._input_listeners.get(values["socket_argument_0"]))
             and 0 <= (event := values["socket_argument_1"]) < len(INPUT_EVENT_TYPES)
+            and self._event_allowed()
         ):
             listener(INPUT_EVENT_TYPES[event])
         self._socket_refresh.async_schedule_call()
+
+    def _event_allowed(self) -> bool:
+        """Return False if INPUT_EVENT_LIMIT events came in the last second."""
+        now = time.monotonic()
+        times = self._event_times
+        if len(times) == times.maxlen and now - times[0] < 1:
+            LOGGER.debug("Input event of c%s dropped: too many", self.unique_id)
+            return False
+        times.append(now)
+        return True
 
     async def async_shutdown(self) -> None:
         """Stop the socket handling, eg: when the entry is unloaded."""

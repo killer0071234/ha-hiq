@@ -137,6 +137,12 @@ SOCKET_INPUT_EVENT = 0
 INPUT_EVENT_TYPES = ["short_press", "short_release", "long_press", "long_release"]
 # every socket message refreshes the values, not before this delay [s]
 SOCKET_REFRESH_DELAY = 1.0
+# input events per second, more are dropped (A-bus frames can be forged)
+INPUT_EVENT_LIMIT = 10
+# a static IP that still answers keeps hints of a new IP ignored this long
+IP_MOVE_RETRY = timedelta(minutes=5)
+# a static IP must not answer twice this far apart before it moves
+IP_MOVE_CONFIRM = timedelta(minutes=2)
 
 # how the controller is reached
 CONF_CONNECTION = "connection"

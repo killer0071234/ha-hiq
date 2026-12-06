@@ -22,6 +22,7 @@ from custom_components.hiq.const import DOMAIN, SCAN_INTERVAL_DISCOVERY
 from custom_components.hiq.discovery import async_discover
 from custom_components.hiq.transport import async_current_transport
 
+from .common import confirm_ip_move
 from .const import NAD, OPTIONS, TITLE, UNIQUE_ID
 from .fake_abus import HIQ_PROGRAM, TRANSPORT, direct_entry, start_hiq_controller
 from .fake_controller import HIQ_TAGS, FakeController
@@ -189,6 +190,7 @@ async def test_direct_entry_ip_updated(
     entry.add_to_hass(hass)
 
     assert await _discover(hass) == []
+    await confirm_ip_move(hass)
     assert entry.options.get("ip_address") == expected
 
 
