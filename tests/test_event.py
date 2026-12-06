@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncGenerator
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -25,8 +25,15 @@ from custom_components.hiq.event import input_number
 from custom_components.hiq.transport import async_current_transport
 
 from .const import NAD
-from .fake_abus import SOCKET_VARS, TRANSPORT, direct_entry, start_hiq_controller
-from .fake_controller import HIQ_TAGS
+from .common import refresh
+from .fake_abus import (
+    SOCKET_VARS,
+    TRANSPORT,
+    direct_entry,
+    hiq_variables,
+    start_hiq_controller,
+)
+from .fake_controller import HIQ_TAGS, FakeController
 from .test_direct import LIGHT, setup_entry
 
 # lc01 has a general error
@@ -308,3 +315,48 @@ async def test_reload_removes_handler(
 def test_input_number(key: str, number: int | None) -> None:
     """Test the input numbers of the program."""
     assert input_number(key) == number
+
+
+async def test_new_program_reloads(
+    hass: HomeAssistant,
+    abus_controller: FakeAbusController,
+    enable_all_entities: None,
+) -> None:
+    """Test a new program sets up the socket and the inputs it has."""
+    entry = direct_entry()
+    await setup_entry(hass, entry)
+    assert not hass.states.async_entity_ids("event")
+    # a new program with button inputs and socket 1
+    abus_controller.load_program(
+        hiq_variables(HIQ_TAGS | INPUTS) + SOCKET_VARS, datetime(2026, 12, 6, 9, 0)
+    )
+
+    await refresh(hass, entry)
+    await hass.async_block_till_done()
+
+    assert hass.data[DOMAIN][entry.entry_id].has_socket
+    assert event_entity(hass, "lc00_ix03") is not None
+    # the new program doesn't reload again
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        await refresh(hass, entry)
+    reload.assert_not_called()
+
+
+async def test_scgi_new_program_reloads(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test a new program on a controller of the scgi server reloads the entry."""
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        await refresh(hass, init_integration)
+        # no program for a while, then the same one
+        controller.values[f"c{NAD}.sys.timestamp"] = "?"
+        await refresh(hass, init_integration)
+        controller.values[f"c{NAD}.sys.timestamp"] = "2026-10-02 12:00:00"
+        await refresh(hass, init_integration)
+        reload.assert_not_called()
+        controller.values[f"c{NAD}.sys.timestamp"] = "2026-12-06 09:00:00"
+        await refresh(hass, init_integration)
+
+    reload.assert_called_once_with(init_integration.entry_id)
