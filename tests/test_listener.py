@@ -6,7 +6,7 @@ import asyncio
 from collections.abc import Callable
 
 import pytest
-from cybro.abus.frame import Command, Frame
+from cybro.abus.frame import Command, Direction, Frame
 from cybro.testing import FakeAbusController
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -32,7 +32,8 @@ async def _received(hass: HomeAssistant, count: int) -> None:
     async with asyncio.timeout(1):
         while transport.rx_count < target:
             await asyncio.sleep(0.01)
-    await hass.async_block_till_done()
+    # a new IP of an entry is checked in a background task
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 async def _send(
@@ -61,12 +62,10 @@ async def test_static_ip_updated(
     moved.close()
 
 
-async def test_learned_ip_updated(
-    hass: HomeAssistant,
-    abus_controller: FakeAbusController,
-    caplog: pytest.LogCaptureFixture,
+async def test_learned_ip_not_taken(
+    hass: HomeAssistant, abus_controller: FakeAbusController
 ) -> None:
-    """Test an entry without static IP takes the new IP right away."""
+    """Test a frame doesn't move an entry without static IP, cybro finds it."""
     entry = direct_entry(ip_address=None)
     await _setup(hass, entry)
     client = hass.data[DOMAIN][entry.entry_id].cybro.client
@@ -76,10 +75,51 @@ async def test_learned_ip_updated(
 
     await _send(hass, moved, lambda: moved.send_push(addr))
 
-    assert client.ip == "127.0.0.2"
+    assert client.ip == "127.0.0.1"
     assert entry.options == {"address": NAD, "connection": "direct"}
-    assert f"c{NAD} sent a push from 127.0.0.2" in caplog.text
     moved.close()
+
+
+async def test_forged_frame_ignored(
+    hass: HomeAssistant,
+    abus_controller: FakeAbusController,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test a frame with the NAD of a controller that still answers moves nothing."""
+    entry = direct_entry()
+    await _setup(hass, entry)
+    forger = await start_hiq_controller(NAD, host="127.0.0.2", port=0)
+    addr = async_current_transport(hass).local_addr
+
+    await _send(hass, forger, lambda: forger.send_push(addr))
+    # checked again only after a while
+    await _send(hass, forger, lambda: forger.send_push(addr))
+
+    assert entry.options["ip_address"] == "127.0.0.1"
+    assert entry.state is ConfigEntryState.LOADED
+    assert caplog.text.count(f"Controller c{NAD} still answers at 127.0.0.1") == 1
+    forger.close()
+
+
+async def test_new_ip_must_answer(
+    hass: HomeAssistant, abus_controller: FakeAbusController
+) -> None:
+    """Test a static IP doesn't move to an IP where the controller doesn't answer."""
+    # keeps the shared socket open
+    await _setup(hass, direct_entry())
+    entry = direct_entry(NAD + 1, ip_address="127.0.0.9")
+    await _setup(hass, entry)
+    # sends with the NAD, answers only as another controller
+    sender = await start_hiq_controller(
+        NAD + 2, host="127.0.0.2", port=abus_controller.port
+    )
+    addr = async_current_transport(hass).local_addr
+    frame = Frame(NAD + 1, 0, 0, Direction.ACK, 1, b"")
+
+    await _send(hass, sender, lambda: sender.send_frame(frame, addr))
+
+    assert entry.options["ip_address"] == "127.0.0.9"
+    sender.close()
 
 
 async def test_other_frames_ignored(
@@ -115,3 +155,22 @@ async def test_other_frames_ignored(
     assert scgi.options == {**OPTIONS, "address": 2000}
     assert hass.config_entries.flow.async_progress_by_handler(DOMAIN) == []
     sender.close()
+
+
+async def test_new_ip_refuses_password(
+    hass: HomeAssistant, abus_controller: FakeAbusController
+) -> None:
+    """Test a static IP doesn't move to a controller refusing the password."""
+    await _setup(hass, direct_entry())
+    entry = direct_entry(NAD + 1, ip_address="127.0.0.9", password=1234)
+    await _setup(hass, entry)
+    other = await start_hiq_controller(
+        NAD + 1, host="127.0.0.2", port=abus_controller.port
+    )
+    other.password = 4321
+    addr = async_current_transport(hass).local_addr
+
+    await _send(hass, other, lambda: other.send_push(addr))
+
+    assert entry.options["ip_address"] == "127.0.0.9"
+    other.close()

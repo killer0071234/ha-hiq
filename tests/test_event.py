@@ -10,12 +10,13 @@ from unittest.mock import patch
 import pytest
 from cybro.abus import encode_socket_values
 from cybro.testing import FakeAbusController
-from homeassistant.const import STATE_UNKNOWN
+from homeassistant.const import EVENT_STATE_CHANGED, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
+    async_capture_events,
     async_fire_time_changed_exact,
 )
 
@@ -146,8 +147,9 @@ async def test_ignored_messages(
 
     # message of another controller in the socket
     await send(hass, socket_controller, 0, 3, 0, from_nad=NAD + 1)
-    # unknown event type, input without entity, another command
+    # unknown event types, input without entity, another command
     await send(hass, socket_controller, 0, 3, 4)
+    await send(hass, socket_controller, 0, 3, -1)
     await send(hass, socket_controller, 0, 4, 0)
     await send(hass, socket_controller, 4, 3, 1)
     # another controller sends socket 1
@@ -156,6 +158,56 @@ async def test_ignored_messages(
     other.close()
 
     assert hass.states.get(lc_input).state == STATE_UNKNOWN
+
+
+@pytest.mark.parametrize("ip", ["127.0.0.1", None], ids=["static", "broadcast"])
+async def test_forged_socket_dropped(
+    hass: HomeAssistant,
+    socket_controller: FakeAbusController,
+    enable_all_entities: None,
+    ip: str | None,
+) -> None:
+    """Test a socket with the controller's NAD from another IP fires nothing."""
+    entry = direct_entry(ip_address=ip)
+    await setup_entry(hass, entry)
+    client = hass.data[DOMAIN][entry.entry_id].cybro.client
+    assert client.ip == "127.0.0.1"
+    lc_input = event_entity(hass, "lc00_ix03")
+    forger = await start_hiq_controller(
+        NAD, host="127.0.0.2", port=socket_controller.port, extra=SOCKET_VARS
+    )
+
+    await send(hass, forger, 0, 3, 2)
+
+    assert hass.states.get(lc_input).state == STATE_UNKNOWN
+    # the polls stay with the controller
+    assert client.ip == "127.0.0.1"
+    # from the controller's address
+    await send(hass, socket_controller, 0, 3, 2)
+    assert hass.states.get(lc_input).attributes["event_type"] == "long_press"
+    forger.close()
+
+
+async def test_event_limit(
+    hass: HomeAssistant,
+    socket_controller: FakeAbusController,
+    enable_all_entities: None,
+) -> None:
+    """Test input events beyond the limit per second are dropped."""
+    with patch("custom_components.hiq.coordinator.INPUT_EVENT_LIMIT", 2):
+        await setup_entry(hass, direct_entry())
+    lc_input = event_entity(hass, "lc00_ix03")
+    changes = async_capture_events(hass, EVENT_STATE_CHANGED)
+
+    for event in (0, 1, 2):
+        await send(hass, socket_controller, 0, 3, event)
+
+    fired = [
+        change.data["new_state"].attributes["event_type"]
+        for change in changes
+        if change.data["entity_id"] == lc_input
+    ]
+    assert fired == ["short_press", "short_release"]
 
 
 async def test_entities(

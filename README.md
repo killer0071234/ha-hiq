@@ -127,14 +127,23 @@ The scgi server must run before the controller is added. Use one of:
   connection can also be changed with **Reconfigure** in the menu of the entry,
   in both directions.
 - **IP address changes are followed.** Controllers added without an IP address
-  are found by broadcast. For a controller with a fixed IP address, the new
-  address is stored when the search, DHCP or a frame from the controller shows
-  it.
+  are searched by broadcast again when they stop answering. For a controller
+  with a fixed IP address, the search, DHCP or a frame from the controller
+  shows the new address. It is only stored if the controller no longer
+  answers at its old address and answers at the new one, so another device
+  can't take its place. A DHCP reservation in the router avoids the change.
 - **The controller sends its events.** A controller running the HIQ program
   sends button presses and scene and presence changes to Home Assistant at
   once. Button presses become `event` entities (disabled by default, enable
   the inputs you use). After an event, all values are read again (at most once
   a second), so states don't wait for the next poll. Needs UDP port 8442.
+  Only frames from the controller's address are used, at most 10 button
+  events a second.
+- **A-bus has no real protection.** The password is short and sent unencrypted,
+  and any device in the network can send frames. Keep the controllers and
+  Home Assistant in a trusted network (or a separate VLAN), and don't use
+  button events alone for doors, locks or alarm systems in a network that
+  guests or other devices share.
 
 ## Entities
 
