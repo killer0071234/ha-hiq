@@ -130,6 +130,9 @@ The scgi server must run before the controller is added. Use one of:
   are found by broadcast. For a controller with a fixed IP address, the new
   address is stored when the search, DHCP or a frame from the controller shows
   it.
+- **A new program is picked up.** When a new program is sent to the
+  controller, the entry is reloaded, so entities, units and button events
+  match the new program.
 - **The controller sends its events.** A controller running the HIQ program
   sends button presses and scene and presence changes to Home Assistant at
   once. Button presses become `event` entities (disabled by default, enable

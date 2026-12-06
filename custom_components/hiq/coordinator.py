@@ -89,6 +89,8 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         # event entities of the button inputs, by input number
         self._input_listeners: dict[int, Callable[[str], None]] = {}
         self.has_socket = False
+        # transfer time of the controller's program, a new one reloads the entry
+        self._program_timestamp: str | None = None
 
         # with the entry, async_shutdown runs when it is unloaded
         super().__init__(
@@ -114,7 +116,34 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
                 f"Invalid response from {self._target}: {error}"
             ) from error
 
+        self._check_program(device)
         return device
+
+    @callback
+    def _check_program(self, device: HiqDevice) -> None:
+        """Reload the entry when the controller got a new program.
+
+        Units, entities and the socket are only set up from the program at
+        setup: a new program may have other ones.
+        """
+        name = f"{self.unique_id}.sys.timestamp"
+        if name not in self._var_users:
+            # read with every poll from now on (also by the scgi server)
+            self._var_users[name] = 1
+            device.add_var(name)
+        var = device.vars.get(name)
+        timestamp = var.value if var is not None else device.plc_info.timestamp
+        # no program, or the controller isn't reached
+        if timestamp in ("", "?", "None"):
+            return
+        if self._program_timestamp not in (None, timestamp):
+            LOGGER.info(
+                "%s has a new program (sent %s), reloading",
+                self.unique_id,
+                timestamp,
+            )
+            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+        self._program_timestamp = timestamp
 
     @callback
     def async_setup_socket(self) -> None:
