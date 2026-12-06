@@ -129,9 +129,13 @@ The scgi server must run before the controller is added. Use one of:
 - **IP address changes are followed.** Controllers added without an IP address
   are searched by broadcast again when they stop answering. For a controller
   with a fixed IP address, the search, DHCP or a frame from the controller
-  shows the new address. It is only stored if the controller no longer
-  answers at its old address and answers at the new one, so another device
-  can't take its place. A DHCP reservation in the router avoids the change.
+  shows the new address. It is only stored if the controller doesn't answer
+  at its old address twice, 2 minutes apart, and answers at the new one.
+  So no other device can take the place of a controller that is running or
+  restarting. If the controller is gone longer (switched off, cable
+  unplugged), a device in the network could still take its address: A-bus
+  can't tell a fake answer from a real one. A DHCP reservation in the router
+  avoids the change, and the protection below applies.
 - **The controller sends its events.** A controller running the HIQ program
   sends button presses and scene and presence changes to Home Assistant at
   once. Button presses become `event` entities (disabled by default, enable

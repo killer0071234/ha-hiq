@@ -5,12 +5,16 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
 )
 
-from custom_components.hiq.const import DOMAIN
+from custom_components.hiq.const import DOMAIN, IP_MOVE_CONFIRM
 
 from .fake_controller import FakeController
 
@@ -23,6 +27,12 @@ async def call_service(
         domain, service, {"entity_id": entity_id, **data}, blocking=True
     )
     await hass.async_block_till_done()
+
+
+async def confirm_ip_move(hass: HomeAssistant) -> None:
+    """Run the second check of a new IP, after the old IP didn't answer."""
+    async_fire_time_changed(hass, dt_util.utcnow() + IP_MOVE_CONFIRM)
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 async def refresh(hass: HomeAssistant, entry: MockConfigEntry) -> None:

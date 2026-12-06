@@ -17,6 +17,7 @@ from custom_components.hiq.const import DOMAIN
 from custom_components.hiq.transport import async_current_transport
 
 from .const import NAD, UNIQUE_ID
+from .common import confirm_ip_move
 from .fake_abus import direct_entry
 from .test_consistency import INTEGRATION
 
@@ -95,6 +96,7 @@ async def test_dhcp_updates_static_ip(
     entry.add_to_hass(hass)
 
     result = await _dhcp(hass)
+    await confirm_ip_move(hass)
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"

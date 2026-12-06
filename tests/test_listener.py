@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from unittest.mock import patch
 
 import pytest
 from cybro.abus.frame import Command, Direction, Frame
@@ -15,6 +16,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.hiq.const import DOMAIN
 from custom_components.hiq.transport import async_current_transport
 
+from .common import confirm_ip_move
 from .const import NAD, OPTIONS
 from .fake_abus import direct_entry, start_hiq_controller
 
@@ -57,6 +59,9 @@ async def test_static_ip_updated(
     addr = async_current_transport(hass).local_addr
 
     await _send(hass, moved, lambda: moved.send_socket(addr, 3, b"\x01"))
+    # the old IP must not answer twice
+    assert entry.options["ip_address"] == "127.0.0.9"
+    await confirm_ip_move(hass)
 
     assert entry.options["ip_address"] == "127.0.0.2"
     moved.close()
@@ -117,6 +122,7 @@ async def test_new_ip_must_answer(
     frame = Frame(NAD + 1, 0, 0, Direction.ACK, 1, b"")
 
     await _send(hass, sender, lambda: sender.send_frame(frame, addr))
+    await confirm_ip_move(hass)
 
     assert entry.options["ip_address"] == "127.0.0.9"
     sender.close()
@@ -171,6 +177,30 @@ async def test_new_ip_refuses_password(
     addr = async_current_transport(hass).local_addr
 
     await _send(hass, other, lambda: other.send_push(addr))
+    await confirm_ip_move(hass)
 
     assert entry.options["ip_address"] == "127.0.0.9"
     other.close()
+
+
+async def test_restarting_controller_keeps_ip(
+    hass: HomeAssistant,
+    abus_controller: FakeAbusController,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test a controller that answers again at the second check keeps its IP."""
+    entry = direct_entry()
+    await _setup(hass, entry)
+    forger = await start_hiq_controller(
+        NAD, host="127.0.0.2", port=abus_controller.port
+    )
+    addr = async_current_transport(hass).local_addr
+
+    # the controller restarts: no answer at the first check
+    with patch.object(abus_controller, "datagram_received"):
+        await _send(hass, forger, lambda: forger.send_push(addr))
+    await confirm_ip_move(hass)
+
+    assert entry.options["ip_address"] == "127.0.0.1"
+    assert f"Controller c{NAD} still answers at 127.0.0.1" in caplog.text
+    forger.close()
