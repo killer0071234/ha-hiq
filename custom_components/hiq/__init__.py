@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from re import search
 
 import homeassistant.helpers.config_validation as cv
 import homeassistant.helpers.device_registry as dr
+import homeassistant.helpers.entity_registry as er
 import voluptuous as vol
 from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
@@ -19,7 +21,9 @@ from homeassistant.const import CONF_VALUE_TEMPLATE
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.core import ServiceCall
+from homeassistant.core import callback
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.trigger_template_entity import (
     TEMPLATE_SENSOR_BASE_SCHEMA,
 )
@@ -116,7 +120,11 @@ SERVICE_WRITE_TAG_SCHEMA = SERVICE_SCHEMA.extend(
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Find more controllers on the LAN, once an entry loads the integration."""
+    """Register the actions, find more controllers on the LAN.
+
+    Runs once, when an entry loads the integration.
+    """
+    async_setup_services(hass)
     async_setup_discovery(hass)
     return True
 
@@ -227,73 +235,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Reload entry when its updated.
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
 
-    # Add service handler(s)
-    async def handle_presence_signal(call: ServiceCall) -> None:
-        """Handle service call for smartphone presence signal."""
-        write_tags = _get_tag_list(hass, call.data, "smartphone_presence_signal")
-        for write_tag in write_tags:
-            LOGGER.debug("Write tag '%s' to '1'", write_tag)
-            await coordinator.cybro.write_var(write_tag, "1")
-
-    async def handle_charge_on_event(call: ServiceCall) -> None:
-        """Handle service call for smartphone charge on event."""
-        write_tags = _get_tag_list(hass, call.data, "smartphone_charge_on_event")
-        for write_tag in write_tags:
-            LOGGER.debug("Write tag '%s' to '1'", write_tag)
-            await coordinator.cybro.write_var(write_tag, "1")
-
-    async def handle_charge_off_event(call: ServiceCall) -> None:
-        """Handle service call for smartphone charge off event."""
-        write_tags = _get_tag_list(hass, call.data, "smartphone_charge_off_event")
-        for write_tag in write_tags:
-            LOGGER.debug("Write tag '%s' to '1'", write_tag)
-            await coordinator.cybro.write_var(write_tag, "1")
-
-    async def handle_home_event(call: ServiceCall) -> None:
-        """Handle service call for smartphone home event."""
-        write_tags = _get_tag_list(hass, call.data, "smartphone_home_event")
-        for write_tag in write_tags:
-            LOGGER.debug("Write tag '%s' to '1'", write_tag)
-            await coordinator.cybro.write_var(write_tag, "1")
-
-    async def handle_alarm_event(call: ServiceCall) -> None:
-        """Handle service call for smartphone alarm event."""
-        write_tags = _get_tag_list(hass, call.data, "smartphone_alarm_event")
-        for write_tag in write_tags:
-            LOGGER.debug("Write tag '%s' to '1'", write_tag)
-            await coordinator.cybro.write_var(write_tag, "1")
-
-    async def handle_precede_event(call: ServiceCall) -> None:
-        """Handle service call for smartphone precede event."""
-        # first of all we write the configured minutes
-        write_tags = _get_tag_list(hass, call.data, "smartphone_precede_minutes")
-        for write_tag in write_tags:
-            LOGGER.debug("Write tag '%s' to '%s'", write_tag, call.data["time"])
-            await coordinator.cybro.write_var(write_tag, call.data["time"])
-        # and now the event trigger itself
-        write_tags = _get_tag_list(hass, call.data, "smartphone_precede_event")
-        for write_tag in write_tags:
-            LOGGER.debug("Write tag '%s' to '%s'", write_tag, "1")
-            await coordinator.cybro.write_var(write_tag, "1")
-
-    async def handle_write_tag(call: ServiceCall) -> None:
-        """Handle service call to write a single tag in (one or more) controller(s)."""
-        write_tags = _get_tag_list(hass, call.data, call.data["tag"])
-        for write_tag in write_tags:
-            LOGGER.debug("Write tag '%s' to '%s'", write_tag, call.data["value"])
-            await coordinator.cybro.write_var(write_tag, call.data["value"])
-
-    for service, handler, schema in (
-        (SERVICE_PRESENCE_SIGNAL, handle_presence_signal, SERVICE_SCHEMA),
-        (SERVICE_CHARGE_ON, handle_charge_on_event, SERVICE_SCHEMA),
-        (SERVICE_CHARGE_OFF, handle_charge_off_event, SERVICE_SCHEMA),
-        (SERVICE_HOME, handle_home_event, SERVICE_SCHEMA),
-        (SERVICE_ALARM, handle_alarm_event, SERVICE_SCHEMA),
-        (SERVICE_PRECEDE, handle_precede_event, SERVICE_PRECEDE_SCHEMA),
-        (SERVICE_WRITE_TAG, handle_write_tag, SERVICE_WRITE_TAG_SCHEMA),
-    ):
-        hass.services.async_register(DOMAIN, service, handler, schema=schema)
-
     return True
 
 
@@ -309,13 +250,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         hass.data[DOMAIN].pop(entry.entry_id)
         if not hass.data[DOMAIN]:
-            hass.services.async_remove(DOMAIN, SERVICE_PRESENCE_SIGNAL)
-            hass.services.async_remove(DOMAIN, SERVICE_CHARGE_ON)
-            hass.services.async_remove(DOMAIN, SERVICE_CHARGE_OFF)
-            hass.services.async_remove(DOMAIN, SERVICE_HOME)
-            hass.services.async_remove(DOMAIN, SERVICE_ALARM)
-            hass.services.async_remove(DOMAIN, SERVICE_PRECEDE)
-            hass.services.async_remove(DOMAIN, SERVICE_WRITE_TAG)
             del hass.data[DOMAIN]
 
     return unload_ok
@@ -326,39 +260,101 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
 
 
-def _get_tag_list(hass: HomeAssistant, data: dict, tag_name: str) -> list:
-    """Generate a tag list for write to the controller."""
-    # read all possible adresses from HA
-    addresses = [
-        f"c{entity_id.options[CONF_ADDRESS]}"
-        for entity_id in hass.config_entries.async_entries(DOMAIN, include_ignore=False)
-    ]
-    target_entities = []
+def _target_coordinators(
+    hass: HomeAssistant, data: dict
+) -> list[HiqDataUpdateCoordinator]:
+    """Return the controllers of the targeted HIQ-Home entities and devices.
 
-    if entity_ids := data.get(ATTR_ENTITY_ID):
-        for entity_id in entity_ids:
-            for address in addresses:
-                if address in entity_id:
-                    target_entities += [f"{address}.{tag_name}"]
+    Raises ServiceValidationError if a target was given and its controller
+    isn't loaded, before anything is written.
+    """
+    entries: list[str] = []
+    entity_registry = er.async_get(hass)
+    for entity_id in data.get(ATTR_ENTITY_ID) or []:
+        entity = entity_registry.async_get(entity_id)
+        if entity and entity.platform == DOMAIN and entity.config_entry_id:
+            entries.append(entity.config_entry_id)
+    device_registry = dr.async_get(hass)
+    for device_id in data.get(ATTR_DEVICE_ID) or []:
+        if device := device_registry.async_get(device_id):
+            entries.extend(
+                entry_id
+                for entry_id in device.config_entries
+                if (entry := hass.config_entries.async_get_entry(entry_id))
+                and entry.domain == DOMAIN
+            )
 
-    if device_ids := data.get(ATTR_DEVICE_ID):
-        registry = dr.async_get(hass)
-        for target in device_ids:
-            device = registry.async_get(target)
-            if device:
-                for key in device.config_entries:
-                    entry = hass.config_entries.async_get_entry(key)
-                    if not entry:
-                        continue
-                    if entry.domain != DOMAIN:
-                        continue
-                    if addr := entry.options.get(CONF_ADDRESS):
-                        target_entities += [f"c{addr}.{tag_name}"]
-                        LOGGER.debug("addr = %s", addr)
+    if not data.get(ATTR_ENTITY_ID) and not data.get(ATTR_DEVICE_ID):
+        return []
+    loaded = hass.data.get(DOMAIN, {})
+    entries = list(dict.fromkeys(entries))
+    if not entries or any(entry not in loaded for entry in entries):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="no_loaded_controller"
+        )
+    return [loaded[entry] for entry in entries]
 
-    if target_entities:
-        return list(dict.fromkeys(target_entities))
-    return []
+
+async def _async_write_tags(
+    hass: HomeAssistant, call: ServiceCall, tags: list[tuple[str, str]]
+) -> None:
+    """Write the tags (without cNAD.), in order, to each targeted controller."""
+    for coordinator in _target_coordinators(hass, call.data):
+        for tag, value in tags:
+            write_tag = f"c{coordinator.cybro.nad}.{tag}"
+            LOGGER.debug("Write tag '%s' to '%s'", write_tag, value)
+            await coordinator.cybro.write_var(write_tag, value)
+
+
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
+    """Register the actions, they write to the controllers of their targets."""
+
+    def event_handler(tag: str) -> Callable[[ServiceCall], Awaitable[None]]:
+        async def handle(call: ServiceCall) -> None:
+            await _async_write_tags(hass, call, [(tag, "1")])
+
+        return handle
+
+    async def handle_precede_event(call: ServiceCall) -> None:
+        """Write the minutes before the alarm clock, then the event trigger."""
+        await _async_write_tags(
+            hass,
+            call,
+            [
+                ("smartphone_precede_minutes", str(call.data["time"])),
+                ("smartphone_precede_event", "1"),
+            ],
+        )
+
+    async def handle_write_tag(call: ServiceCall) -> None:
+        """Write a single tag in (one or more) controller(s)."""
+        await _async_write_tags(
+            hass, call, [(call.data["tag"], str(call.data["value"]))]
+        )
+
+    for service, handler, schema in (
+        (
+            SERVICE_PRESENCE_SIGNAL,
+            event_handler("smartphone_presence_signal"),
+            SERVICE_SCHEMA,
+        ),
+        (
+            SERVICE_CHARGE_ON,
+            event_handler("smartphone_charge_on_event"),
+            SERVICE_SCHEMA,
+        ),
+        (
+            SERVICE_CHARGE_OFF,
+            event_handler("smartphone_charge_off_event"),
+            SERVICE_SCHEMA,
+        ),
+        (SERVICE_HOME, event_handler("smartphone_home_event"), SERVICE_SCHEMA),
+        (SERVICE_ALARM, event_handler("smartphone_alarm_event"), SERVICE_SCHEMA),
+        (SERVICE_PRECEDE, handle_precede_event, SERVICE_PRECEDE_SCHEMA),
+        (SERVICE_WRITE_TAG, handle_write_tag, SERVICE_WRITE_TAG_SCHEMA),
+    ):
+        hass.services.async_register(DOMAIN, service, handler, schema=schema)
 
 
 def get_write_req_th(key: str, unique_id: str) -> str | None:

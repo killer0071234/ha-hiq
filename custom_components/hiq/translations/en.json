@@ -700,5 +700,10 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "no_loaded_controller": {
+      "message": "A targeted HIQ-Home controller is not loaded."
+    }
   }
 }

@@ -2,18 +2,40 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 import voluptuous as vol
 from homeassistant.config_entries import SOURCE_IGNORE
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.hiq.const import DOMAIN
 
-from .fake_controller import FakeController
+from .const import HOST, OPTIONS, PORT
+from .fake_controller import HIQ_TAGS, FakeController
 
 LIGHT = "light.lights_light_c1000_lc00_qx00_light"
+
+
+async def add_controller(
+    hass: HomeAssistant, controller: FakeController, nad: int
+) -> MockConfigEntry:
+    """Set up a second controller on the same scgi server."""
+    controller.add_controller(nad, HIQ_TAGS)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=3,
+        title=f"c{nad}@{HOST}:{PORT}",
+        unique_id=f"c{nad}",
+        options={**OPTIONS, "address": nad},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
 
 
 @pytest.mark.parametrize(
@@ -177,3 +199,142 @@ async def test_service_invalid_data(
         await hass.services.async_call(DOMAIN, service, data, blocking=True)
 
     assert controller.writes == []
+
+
+async def test_target_of_similar_address(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test an entity of c10000 is not also taken for c1000."""
+    await add_controller(hass, controller, 10000)
+
+    await hass.services.async_call(
+        DOMAIN,
+        "write_tag",
+        {
+            "entity_id": ["light.lights_light_c10000_lc00_qx00_light"],
+            "tag": "lc00_qx00",
+            "value": "0",
+        },
+        blocking=True,
+    )
+
+    assert controller.writes == [("c10000.lc00_qx00", "0")]
+
+
+async def test_renamed_entity(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test an entity id without the controller address still finds it."""
+    er.async_get(hass).async_update_entity(LIGHT, new_entity_id="light.kitchen")
+
+    await hass.services.async_call(
+        DOMAIN, "home_event", {"entity_id": "light.kitchen"}, blocking=True
+    )
+
+    assert controller.writes == [("c1000.smartphone_home_event", "1")]
+
+
+async def test_writes_through_targeted_controller(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test each controller is written through its own connection."""
+    second = await add_controller(hass, controller, 1001)
+    first_cybro = hass.data[DOMAIN][init_integration.entry_id].cybro
+    second_cybro = hass.data[DOMAIN][second.entry_id].cybro
+
+    with (
+        patch.object(first_cybro, "write_var", wraps=first_cybro.write_var) as first,
+        patch.object(
+            second_cybro, "write_var", wraps=second_cybro.write_var
+        ) as second_write,
+    ):
+        await hass.services.async_call(
+            DOMAIN, "home_event", {"entity_id": LIGHT}, blocking=True
+        )
+
+    first.assert_called_once_with("c1000.smartphone_home_event", "1")
+    second_write.assert_not_called()
+
+
+async def test_target_after_other_controller_unloaded(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test the actions keep working when the last set up controller unloads."""
+    second = await add_controller(hass, controller, 1001)
+    assert await hass.config_entries.async_unload(second.entry_id)
+    await hass.async_block_till_done()
+
+    await hass.services.async_call(
+        DOMAIN, "home_event", {"entity_id": LIGHT}, blocking=True
+    )
+
+    assert controller.writes == [("c1000.smartphone_home_event", "1")]
+
+
+async def test_target_not_loaded(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test a target whose controller isn't loaded is an error, not ignored."""
+    assert await hass.config_entries.async_unload(init_integration.entry_id)
+    await hass.async_block_till_done()
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "home_event", {"entity_id": LIGHT}, blocking=True
+        )
+
+    assert controller.writes == []
+
+
+async def test_target_partly_not_loaded(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test nothing is written if one of the targeted controllers isn't loaded."""
+    second = await add_controller(hass, controller, 1001)
+    device_id = (
+        er.async_get(hass)
+        .async_get("light.lights_light_c1001_lc00_qx00_light")
+        .device_id
+    )
+    assert await hass.config_entries.async_unload(second.entry_id)
+    await hass.async_block_till_done()
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            "home_event",
+            {"entity_id": LIGHT, "device_id": device_id},
+            blocking=True,
+        )
+
+    assert controller.writes == []
+
+
+async def test_target_of_other_integration(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test an entity of another integration doesn't stop the write."""
+    er.async_get(hass).async_get_or_create("light", "demo", "other")
+
+    await hass.services.async_call(
+        DOMAIN,
+        "home_event",
+        {"entity_id": [LIGHT, "light.demo_other"]},
+        blocking=True,
+    )
+
+    assert controller.writes == [("c1000.smartphone_home_event", "1")]
