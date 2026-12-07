@@ -10,13 +10,14 @@ from homeassistant.data_entry_flow import InvalidData
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.hiq.const import DOCS_URL
 from custom_components.hiq.const import DOMAIN
 from custom_components.hiq.number import _decimals
 
 from .const import HOST, NAD, OPTIONS, TITLE, UNIQUE_ID, USER_INPUT
-from .fake_controller import FakeController
+from .fake_controller import HIQ_TAGS, FakeController
 
 
 async def _start_user_flow(hass: HomeAssistant) -> dict:
@@ -362,7 +363,10 @@ async def test_options_flow_only_lists_own_variables(
     """Test the variable list contains the variables without controller prefix."""
     result = await _add_entity_step(hass, init_integration, "sensor")
 
-    options = result["data_schema"].schema["tag"].config["options"]
+    options = [
+        option["value"]
+        for option in result["data_schema"].schema["tag"].config["options"]
+    ]
     assert "scan_time" in options
     assert not [option for option in options if option.startswith(f"c{NAD}.")]
 
@@ -422,7 +426,10 @@ async def test_options_flow_add_select_lists_own_variables(
     """Test the select variable list contains the variables without prefix."""
     result = await _add_entity_step(hass, init_integration, "select")
 
-    options = result["data_schema"].schema["tag"].config["options"]
+    options = [
+        option["value"]
+        for option in result["data_schema"].schema["tag"].config["options"]
+    ]
     assert "th00_max_time" in options
     assert not [option for option in options if option.startswith(f"c{NAD}.")]
 
@@ -1232,3 +1239,182 @@ async def test_binary_sensor_preview_wrong_flow(
 
     assert not msg["success"]
     assert msg["error"]["code"] == code
+
+
+# an array of 3 elements next to the HIQ variables
+ARRAY_TAGS = {"room_level[0]": "10", "room_level[1]": "0", "room_level[2]": "250"}
+
+
+class TestArrayVariables:
+    """Custom entities on an element of an array variable."""
+
+    @pytest.fixture
+    def controller(self, aioclient_mock: AiohttpClientMocker) -> FakeController:
+        """Return a controller with an array variable."""
+        fake = FakeController(HIQ_TAGS | ARRAY_TAGS)
+        fake.register(aioclient_mock)
+        return fake
+
+    async def test_array_listed_with_range(
+        self, hass: HomeAssistant, init_integration: MockConfigEntry
+    ) -> None:
+        """Test an array is listed once with its range, other variables as they are."""
+        result = await _add_entity_step(hass, init_integration, "sensor")
+        options = {
+            option["value"]: option["label"]
+            for option in result["data_schema"].schema["tag"].config["options"]
+        }
+
+        assert options["room_level"] == "room_level[0..2]"
+        assert options["th00_max_time"] == "th00_max_time"
+        assert not [value for value in options if "[" in value]
+
+    @pytest.mark.parametrize(
+        "platform", ["sensor", "binary_sensor", "select", "number"]
+    )
+    async def test_add_array_element(
+        self,
+        hass: HomeAssistant,
+        init_integration: MockConfigEntry,
+        platform: str,
+    ) -> None:
+        """Test every custom entity can use an array element."""
+        entry = init_integration
+        user_input = {"tag": "room_level", "array_index": 2}
+        if platform == "select":
+            user_input["options"] = ["high=250", "low=10"]
+        result = await _add_entity_step(hass, entry, platform)
+        assert "array_index" in result["data_schema"].schema
+
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input
+        )
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        await _reload_data(hass, entry)
+
+        [config] = entry.options[platform]
+        assert config["tag"] == "room_level[2]"
+        assert config["name"] == "room_level[2]"
+        assert "array_index" not in config
+        [entity_id] = _custom_entities(hass, entry)
+        state = hass.states.get(entity_id)
+        assert state.attributes["variable"] == "c1000.room_level[2]"
+        assert (
+            state.state
+            == {
+                "sensor": "250",
+                "binary_sensor": "on",
+                "select": "high",
+                "number": "250",
+            }[platform]
+        )
+
+    async def test_write_array_element(
+        self,
+        hass: HomeAssistant,
+        controller: FakeController,
+        init_integration: MockConfigEntry,
+    ) -> None:
+        """Test a number writes to its array element."""
+        entry = init_integration
+        result = await _add_entity_step(hass, entry, "number")
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {"tag": "room_level", "array_index": 1, "min": 0, "max": 255},
+        )
+        await _reload_data(hass, entry)
+        [entity_id] = _custom_entities(hass, entry)
+
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": entity_id, "value": 42}, blocking=True
+        )
+
+        assert controller.written("c1000.room_level[1]") == ["42"]
+
+    @pytest.mark.parametrize(
+        ("user_input", "error"),
+        [
+            ({"tag": "room_level"}, "array_index_missing"),
+            ({"tag": "room_level", "array_index": 3}, "array_index_range"),
+            ({"tag": "room_level", "array_index": 1.5}, "array_index_range"),
+            ({"tag": "th00_max_time", "array_index": 0}, "array_index_not_array"),
+        ],
+    )
+    async def test_array_index_invalid(
+        self,
+        hass: HomeAssistant,
+        init_integration: MockConfigEntry,
+        user_input: dict,
+        error: str,
+    ) -> None:
+        """Test a missing or wrong array index shows an error and adds nothing."""
+        result = await _add_entity_step(hass, init_integration, "sensor")
+
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input
+        )
+
+        assert result["type"] is FlowResultType.FORM
+        assert result["errors"] == {"base": error}
+        assert "sensor" not in init_integration.options
+
+    @pytest.mark.parametrize(
+        ("platform", "invalid", "valid"),
+        [
+            ("select", {"options": ["high"]}, {"options": ["high=250"]}),
+            ("number", {"min": 10, "max": 5}, {"min": 0, "max": 255}),
+        ],
+    )
+    async def test_array_element_after_other_error(
+        self,
+        hass: HomeAssistant,
+        init_integration: MockConfigEntry,
+        platform: str,
+        invalid: dict,
+        valid: dict,
+    ) -> None:
+        """Test another error keeps the input as entered, the retry works."""
+        entry = init_integration
+        user_input = {"tag": "room_level", "array_index": 2}
+        result = await _add_entity_step(hass, entry, platform)
+
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {**user_input, **invalid}
+        )
+        assert result["type"] is FlowResultType.FORM
+        assert result["errors"]
+        # the form comes back as entered, not with room_level[2] and no index
+        suggested = _suggested_values(result)
+        assert suggested["tag"] == "room_level"
+        assert suggested["array_index"] == 2
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {**user_input, **valid}
+        )
+
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        assert entry.options[platform][0]["tag"] == "room_level[2]"
+
+    async def test_preview_array_element(
+        self,
+        hass: HomeAssistant,
+        hass_ws_client,
+        init_integration: MockConfigEntry,
+    ) -> None:
+        """Test the binary sensor preview reads the chosen array element."""
+        result = await _add_entity_step(hass, init_integration, "binary_sensor")
+
+        client, msg = await _start_preview(
+            hass_ws_client,
+            result["flow_id"],
+            {"tag": "room_level", "array_index": 2},
+        )
+
+        assert msg["success"]
+        # the element is polled from now on: unknown until the next poll
+        event = (await client.receive_json())["event"]
+        if event["state"] == "unknown":
+            event = (await client.receive_json())["event"]
+        assert event["state"] == "on"
+        assert event["attributes"]["friendly_name"] == (
+            "room_level[2] (room_level[2] = 250)"
+        )

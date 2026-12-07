@@ -75,6 +75,7 @@ from homeassistant.helpers.selector import TextSelectorType
 
 from . import COMBINED_SCHEMA
 from .const import CONF_CONNECTION
+from .const import CONF_ARRAY_INDEX
 from .const import CONF_INDEX
 from .const import CONF_MAX
 from .const import CONF_MIN
@@ -130,12 +131,34 @@ CONNECTION_KEYS = (
 )
 
 
+def _array_sizes(handler: SchemaCommonFlowHandler) -> dict[str, int]:
+    """Return the number of elements of the array variables, by name.
+
+    From the allocation file: Addr Id Array Offset Size Scope Type Name ...
+    """
+    hass = async_get_hass()
+    coordinator = hass.data[DOMAIN][handler.parent_handler.config_entry.entry_id]
+    sizes: dict[str, int] = {}
+    for line in (coordinator.data.plc_info.alc_file or "").splitlines():
+        fields = line.split()
+        if line.startswith(";") or len(fields) < 8 or not fields[2].isdigit():
+            continue
+        if (size := int(fields[2])) > 1:
+            sizes[fields[7]] = size
+    return sizes
+
+
 def _tag_selector(handler: SchemaCommonFlowHandler) -> SelectSelector:
-    """Return a selector of the controller variables, without the prefix."""
+    """Return a selector of the controller variables, without the prefix.
+
+    An array is listed once with its range, eg: scene_status[0..31]; its
+    element is chosen with the array index field.
+    """
     hass = async_get_hass()
 
     coordinator = hass.data.get(DOMAIN)[handler.parent_handler.config_entry.entry_id]
     var_prefix = f"c{handler.options.get(CONF_ADDRESS)}."
+    sizes = _array_sizes(handler)
 
     # remove foreign variables and the prefix
     variables = [
@@ -146,11 +169,51 @@ def _tag_selector(handler: SchemaCommonFlowHandler) -> SelectSelector:
 
     return SelectSelector(
         SelectSelectorConfig(
-            options=variables,
+            options=[
+                SelectOptionDict(
+                    value=var,
+                    label=f"{var}[0..{sizes[var] - 1}]" if var in sizes else var,
+                )
+                for var in variables
+            ],
             mode=SelectSelectorMode.DROPDOWN,
             sort=True,
         )
     )
+
+
+# element of an array variable, only for arrays
+ARRAY_INDEX_FIELD = {
+    vol.Optional(CONF_ARRAY_INDEX): NumberSelector(
+        NumberSelectorConfig(min=0, step=1, mode=NumberSelectorMode.BOX)
+    )
+}
+
+
+def _array_tag(handler: SchemaCommonFlowHandler, user_input: dict[str, Any]) -> str:
+    """Return the variable to store, eg: scene_status[3] for an array element.
+
+    Checks the index fits the variable. user_input is not changed: a later
+    error shows the form again with the input as entered.
+    """
+    tag: str = user_input[CONF_TAG]
+    index = user_input.get(CONF_ARRAY_INDEX)
+    size = _array_sizes(handler).get(tag)
+    if size is None:
+        if index is not None:
+            raise SchemaFlowError("array_index_not_array")
+        return tag
+    if index is None:
+        raise SchemaFlowError("array_index_missing")
+    if index != int(index) or not 0 <= index < size:
+        raise SchemaFlowError("array_index_range")
+    return f"{tag}[{int(index)}]"
+
+
+def _set_array_tag(user_input: dict[str, Any], tag: str) -> None:
+    """Store the variable of _array_tag, once all checks passed."""
+    user_input.pop(CONF_ARRAY_INDEX, None)
+    user_input[CONF_TAG] = tag
 
 
 async def get_number_setup(handler: SchemaCommonFlowHandler) -> vol.Schema:
@@ -158,6 +221,7 @@ async def get_number_setup(handler: SchemaCommonFlowHandler) -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(CONF_TAG): _tag_selector(handler),
+            **ARRAY_INDEX_FIELD,
             **NUMBER_SETUP,
         }
     )
@@ -168,6 +232,7 @@ async def get_sensor_setup(handler: SchemaCommonFlowHandler) -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(CONF_TAG): _tag_selector(handler),
+            **ARRAY_INDEX_FIELD,
             **SENSOR_SETUP,
         }
     )
@@ -178,6 +243,7 @@ async def get_binary_sensor_setup(handler: SchemaCommonFlowHandler) -> vol.Schem
     return vol.Schema(
         {
             vol.Required(CONF_TAG): _tag_selector(handler),
+            **ARRAY_INDEX_FIELD,
             **BINARY_SENSOR_SETUP,
         }
     )
@@ -188,6 +254,7 @@ async def get_select_setup(handler: SchemaCommonFlowHandler) -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(CONF_TAG): _tag_selector(handler),
+            **ARRAY_INDEX_FIELD,
             **SELECT_SETUP,
         }
     )
@@ -432,6 +499,7 @@ async def validate_sensor_setup(
     handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
 ) -> dict[str, Any]:
     """Validate sensor input."""
+    _set_array_tag(user_input, _array_tag(handler, user_input))
     user_input[CONF_UNIQUE_ID] = str(uuid.uuid1())
 
     # Default name is tag name
@@ -449,6 +517,7 @@ async def validate_binary_sensor_setup(
     handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
 ) -> dict[str, Any]:
     """Validate binary sensor input, the template selector checks the syntax."""
+    _set_array_tag(user_input, _array_tag(handler, user_input))
     user_input[CONF_UNIQUE_ID] = str(uuid.uuid1())
 
     # Default name is tag name
@@ -522,7 +591,10 @@ async def validate_select_setup(
     handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
 ) -> dict[str, Any]:
     """Validate select input."""
-    user_input[CONF_OPTIONS] = _parse_select_options(user_input[CONF_OPTIONS])
+    tag = _array_tag(handler, user_input)
+    options = _parse_select_options(user_input[CONF_OPTIONS])
+    _set_array_tag(user_input, tag)
+    user_input[CONF_OPTIONS] = options
     user_input[CONF_UNIQUE_ID] = str(uuid.uuid1())
 
     # Default name is tag name
@@ -662,7 +734,9 @@ async def validate_number_setup(
     handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
 ) -> dict[str, Any]:
     """Validate number input."""
+    tag = _array_tag(handler, user_input)
     _check_number(user_input)
+    _set_array_tag(user_input, tag)
     user_input[CONF_UNIQUE_ID] = str(uuid.uuid1())
 
     # Default name is tag name
@@ -835,6 +909,9 @@ def ws_start_preview(
     coordinator = hass.data[DOMAIN].get(flow["handler"])
     user_input: dict[str, Any] = msg["user_input"]
     tag = user_input.get(CONF_TAG) or flow["context"].get(PREVIEW_TAG)
+    index = user_input.get(CONF_ARRAY_INDEX)
+    if tag and isinstance(index, (int, float)) and index == int(index):
+        tag = f"{tag}[{int(index)}]"
     if coordinator is None or not tag:
         connection.send_result(msg["id"])
         return
