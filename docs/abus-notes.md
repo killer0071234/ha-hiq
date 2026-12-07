@@ -111,6 +111,11 @@ controller.
   dropped. A test program pulses `lc00_ix04` every 10 s, which gave
   `socket_command` 0, `socket_argument_0` 4, and `socket_argument_1` 0, then
   1 (short press, then short release). `socket_from` was 10000.
+- **Event order (simulator, 2026-12-07):** the HIQ program in cybro_sim
+  (c10000, `lc00_ix00` written over A-bus, socket values polled every few ms)
+  sends 0 then 1 for a short press, and 0, then 2 after 1 s, then 3 at the
+  release for a long press. So every press starts with 0, and 1 only follows
+  a short press. Not yet seen on a real controller.
 - **`socket_req` was 3**, not 1. The byte holds more than this one bit, so it
   can't be compared with 1. The integration ignores it.
 
