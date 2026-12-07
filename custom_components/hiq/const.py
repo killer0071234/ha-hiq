@@ -196,6 +196,8 @@ SERVICE_WRITE_TAG = "write_tag"
 # Schemas
 CONF_TAG = "tag"
 CONF_INDEX = "index"
+# element of an array variable of a custom entity, stored as tag[index]
+CONF_ARRAY_INDEX = "array_index"
 # custom numbers: range and step in shown units, scale = shown value / raw value
 CONF_MIN = "min"
 CONF_MAX = "max"

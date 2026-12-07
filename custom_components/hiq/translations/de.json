@@ -113,7 +113,10 @@
       "number_step": "Die Schrittweite muss größer als 0 sein.",
       "number_scale": "Der Skalierungsfaktor muss größer als 0 sein.",
       "number_step_scale": "Die Schrittweite muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein, z. B. Schrittweite 0,5 mit Faktor 0,1.",
-      "number_range_scale": "Minimum und Maximum müssen ganzzahlige Vielfache des Skalierungsfaktors sein, z. B. 0,5 mit Faktor 0,1."
+      "number_range_scale": "Minimum und Maximum müssen ganzzahlige Vielfache des Skalierungsfaktors sein, z. B. 0,5 mit Faktor 0,1.",
+      "array_index_missing": "Die Variable ist ein Array: gib den Array-Index des Elements ein.",
+      "array_index_range": "Der Array-Index muss eine ganze Zahl im Bereich des Arrays sein, der in der Liste angezeigt wird.",
+      "array_index_not_array": "Die Variable ist kein Array: lass den Array-Index leer."
     },
     "abort": {
       "already_configured": "Diese HIQ Steuerung ist bereits eingerichtet.",
@@ -151,6 +154,7 @@
         "data": {
           "name": "Name",
           "tag": "Variable der Steuerung",
+          "array_index": "Array-Index",
           "value_template": "Wertvorlage",
           "device_class": "Geräteklasse",
           "state_class": "Zustandsklasse",
@@ -159,6 +163,7 @@
         "data_description": {
           "name": "Name des Sensors in Home Assistant.",
           "tag": "Variable, die gelesen wird, z. B. cybro_serial. Die Liste zeigt alle Variablen dieser Steuerung.",
+          "array_index": "Nur für ein Array, in der Liste mit seinem Bereich angezeigt, z. B. scene_status[0..31]: das zu verwendende Element, z. B. 3 für scene_status[3]. Bei anderen Variablen leer lassen.",
           "value_template": "Optionale Vorlage, um den Rohwert umzurechnen. Der Rohwert ist als value verfügbar. Beispiele stehen in der Dokumentation.",
           "device_class": "Art des Sensors. Legt das Symbol und die passenden Einheiten fest.",
           "state_class": "Nötig für Langzeitstatistiken: Messung für Werte wie eine Temperatur, Gesamt oder Gesamt steigend für Zähler.",
@@ -171,11 +176,13 @@
         "data": {
           "name": "Name",
           "tag": "Variable der Steuerung",
+          "array_index": "Array-Index",
           "options": "Optionen"
         },
         "data_description": {
           "name": "Name der Auswahl in Home Assistant.",
           "tag": "Variable, die gelesen und geschrieben wird, z. B. th00_mode. Die Liste zeigt alle Variablen dieser Steuerung.",
+          "array_index": "Nur für ein Array, in der Liste mit seinem Bereich angezeigt, z. B. scene_status[0..31]: das zu verwendende Element, z. B. 3 für scene_status[3]. Bei anderen Variablen leer lassen.",
           "options": "Eine Option pro Eintrag als Bezeichnung=Wert. Der Wert ist eine ganze Zahl und wird in die Variable geschrieben, z. B. eco=1."
         }
       },
@@ -235,6 +242,7 @@
         "data": {
           "name": "Name",
           "tag": "Variable der Steuerung",
+          "array_index": "Array-Index",
           "min": "Minimum",
           "max": "Maximum",
           "step": "Schrittweite",
@@ -246,6 +254,7 @@
         "data_description": {
           "name": "Name der Zahl in Home Assistant.",
           "tag": "Variable, die gelesen und geschrieben wird, z. B. th00_setpoint. Die Variable enthält ganze Zahlen. Die Liste zeigt alle Variablen dieser Steuerung.",
+          "array_index": "Nur für ein Array, in der Liste mit seinem Bereich angezeigt, z. B. scene_status[0..31]: das zu verwendende Element, z. B. 3 für scene_status[3]. Bei anderen Variablen leer lassen.",
           "min": "Kleinster Wert, der gesetzt werden kann, in der angezeigten Einheit. Muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein.",
           "max": "Größter Wert, der gesetzt werden kann, in der angezeigten Einheit. Muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein.",
           "step": "Schrittweite des Werts in der angezeigten Einheit. Muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein.",
@@ -286,12 +295,14 @@
           "name": "Name",
           "value_template": "Template",
           "tag": "Variable der Steuerung",
+          "array_index": "Array-Index",
           "device_class": "Geräteklasse"
         },
         "data_description": {
           "name": "Name des Binärsensors in Home Assistant.",
           "value_template": "Der Rohwert der Variable ist value (Text). Standard: ein, wenn er nicht 0 ist. Beispiele: {{ value | float(0) == 0 }} invertiert, {{ value | int(0) > 100 }} über 100, {{ value | int(0) != 1 }} nicht 1, {{ value | int(0) | bitwise_and(4) > 0 }} Bit 2.",
           "tag": "Variable, die gelesen wird, z. B. th00_window. Die Liste zeigt alle Variablen dieser Steuerung.",
+          "array_index": "Nur für ein Array, in der Liste mit seinem Bereich angezeigt, z. B. scene_status[0..31]: das zu verwendende Element, z. B. 3 für scene_status[3]. Bei anderen Variablen leer lassen.",
           "device_class": "Art des Binärsensors. Legt das Symbol und die angezeigten Zustände fest, z. B. Offen / Geschlossen für ein Fenster."
         }
       },
@@ -319,7 +330,10 @@
       "number_step": "Die Schrittweite muss größer als 0 sein.",
       "number_scale": "Der Skalierungsfaktor muss größer als 0 sein.",
       "number_step_scale": "Die Schrittweite muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein, z. B. Schrittweite 0,5 mit Faktor 0,1.",
-      "number_range_scale": "Minimum und Maximum müssen ganzzahlige Vielfache des Skalierungsfaktors sein, z. B. 0,5 mit Faktor 0,1."
+      "number_range_scale": "Minimum und Maximum müssen ganzzahlige Vielfache des Skalierungsfaktors sein, z. B. 0,5 mit Faktor 0,1.",
+      "array_index_missing": "Die Variable ist ein Array: gib den Array-Index des Elements ein.",
+      "array_index_range": "Der Array-Index muss eine ganze Zahl im Bereich des Arrays sein, der in der Liste angezeigt wird.",
+      "array_index_not_array": "Die Variable ist kein Array: lass den Array-Index leer."
     }
   },
   "entity": {

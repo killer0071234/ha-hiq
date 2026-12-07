@@ -113,7 +113,10 @@
       "number_step": "The step must be greater than 0.",
       "number_scale": "The scale factor must be greater than 0.",
       "number_step_scale": "The step must be a whole multiple of the scale factor, e.g. step 0.5 with scale 0.1.",
-      "number_range_scale": "Minimum and maximum must be whole multiples of the scale factor, e.g. 0.5 with scale 0.1."
+      "number_range_scale": "Minimum and maximum must be whole multiples of the scale factor, e.g. 0.5 with scale 0.1.",
+      "array_index_missing": "The variable is an array: enter the array index of the element.",
+      "array_index_range": "The array index must be a whole number within the range of the array shown in the list.",
+      "array_index_not_array": "The variable is not an array: leave the array index empty."
     },
     "abort": {
       "already_configured": "This HIQ controller is already configured.",
@@ -151,6 +154,7 @@
         "data": {
           "name": "Name",
           "tag": "Controller variable",
+          "array_index": "Array index",
           "value_template": "Value template",
           "device_class": "Device class",
           "state_class": "State class",
@@ -159,6 +163,7 @@
         "data_description": {
           "name": "Name of the sensor in Home Assistant.",
           "tag": "Variable to read, e.g. cybro_serial. The list shows all variables of this controller.",
+          "array_index": "Only for an array, shown in the list with its range, e.g. scene_status[0..31]: the element to use, e.g. 3 for scene_status[3]. Leave it empty for other variables.",
           "value_template": "Optional template to convert the raw value, which is available as value. See the documentation for examples.",
           "device_class": "Type of the sensor. Sets the icon and the units that fit.",
           "state_class": "Needed for long-term statistics: Measurement for values like a temperature, Total or Total increasing for counters.",
@@ -171,11 +176,13 @@
         "data": {
           "name": "Name",
           "tag": "Controller variable",
+          "array_index": "Array index",
           "options": "Options"
         },
         "data_description": {
           "name": "Name of the select in Home Assistant.",
           "tag": "Variable to read and write, e.g. th00_mode. The list shows all variables of this controller.",
+          "array_index": "Only for an array, shown in the list with its range, e.g. scene_status[0..31]: the element to use, e.g. 3 for scene_status[3]. Leave it empty for other variables.",
           "options": "One option per entry as label=value. The value is a whole number and is written to the variable, e.g. eco=1."
         }
       },
@@ -235,6 +242,7 @@
         "data": {
           "name": "Name",
           "tag": "Controller variable",
+          "array_index": "Array index",
           "min": "Minimum",
           "max": "Maximum",
           "step": "Step",
@@ -246,6 +254,7 @@
         "data_description": {
           "name": "Name of the number in Home Assistant.",
           "tag": "Variable to read and write, e.g. th00_setpoint. The variable holds whole numbers. The list shows all variables of this controller.",
+          "array_index": "Only for an array, shown in the list with its range, e.g. scene_status[0..31]: the element to use, e.g. 3 for scene_status[3]. Leave it empty for other variables.",
           "min": "Smallest value that can be set, in the shown unit. Must be a whole multiple of the scale factor.",
           "max": "Largest value that can be set, in the shown unit. Must be a whole multiple of the scale factor.",
           "step": "Step size of the value, in the shown unit. Must be a whole multiple of the scale factor.",
@@ -286,12 +295,14 @@
           "name": "Name",
           "value_template": "Template",
           "tag": "Controller variable",
+          "array_index": "Array index",
           "device_class": "Device class"
         },
         "data_description": {
           "name": "Name of the binary sensor in Home Assistant.",
           "value_template": "The raw value of the variable is value (text). Default: on when it is not 0. Examples: {{ value | float(0) == 0 }} inverted, {{ value | int(0) > 100 }} above 100, {{ value | int(0) != 1 }} not 1, {{ value | int(0) | bitwise_and(4) > 0 }} bit 2.",
           "tag": "Variable to read, e.g. th00_window. The list shows all variables of this controller.",
+          "array_index": "Only for an array, shown in the list with its range, e.g. scene_status[0..31]: the element to use, e.g. 3 for scene_status[3]. Leave it empty for other variables.",
           "device_class": "Type of the binary sensor. Sets the icon and the shown states, e.g. Open / Closed for a window."
         }
       },
@@ -319,7 +330,10 @@
       "number_step": "The step must be greater than 0.",
       "number_scale": "The scale factor must be greater than 0.",
       "number_step_scale": "The step must be a whole multiple of the scale factor, e.g. step 0.5 with scale 0.1.",
-      "number_range_scale": "Minimum and maximum must be whole multiples of the scale factor, e.g. 0.5 with scale 0.1."
+      "number_range_scale": "Minimum and maximum must be whole multiples of the scale factor, e.g. 0.5 with scale 0.1.",
+      "array_index_missing": "The variable is an array: enter the array index of the element.",
+      "array_index_range": "The array index must be a whole number within the range of the array shown in the list.",
+      "array_index_not_array": "The variable is not an array: leave the array index empty."
     }
   },
   "selector": {

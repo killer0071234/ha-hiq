@@ -221,6 +221,10 @@ On the HIQ-Home integration, click **Configure → Add custom entity**, then:
   in the shown unit and must be whole multiples of the scale (0.5 with
   scale 0.1, not 0.25 or 0.05). Defaults: 0 to 100 in steps of 1, scale 1, input box.
 
+An array variable is listed once with its range, e.g. `scene_status[0..31]`:
+enter the element in **Array index** (e.g. `3` for `scene_status[3]`). Leave the
+field empty for other variables.
+
 Custom entities belong to the `cXXXX custom` device and are enabled by default.
 Change them with **Configure custom entity** (the variable is fixed) and delete
 them with **Remove custom entities**.
