@@ -634,5 +634,10 @@
         "manual": "Adresse (NAD) selbst eingeben"
       }
     }
+  },
+  "exceptions": {
+    "no_loaded_controller": {
+      "message": "Keiner der gewählten HIQ-Home-Controller ist geladen."
+    }
   }
 }

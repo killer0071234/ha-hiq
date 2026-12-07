@@ -40,7 +40,10 @@ SERVICES = (
 async def test_setup_and_unload(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
-    """Test the entry loads, registers services and cleans up on unload."""
+    """Test the entry loads, registers services and cleans up on unload.
+
+    The services stay registered, they belong to the integration.
+    """
     assert init_integration.state is ConfigEntryState.LOADED
     for service in SERVICES:
         assert hass.services.has_service(DOMAIN, service)
@@ -51,7 +54,7 @@ async def test_setup_and_unload(
     assert init_integration.state is ConfigEntryState.NOT_LOADED
     assert DOMAIN not in hass.data
     for service in SERVICES:
-        assert not hass.services.has_service(DOMAIN, service)
+        assert hass.services.has_service(DOMAIN, service)
 
 
 async def test_setup_retry_when_offline(
@@ -422,7 +425,7 @@ async def test_unload_one_of_two_controllers(
     assert await hass.config_entries.async_unload(second.entry_id)
     await hass.async_block_till_done()
     assert DOMAIN not in hass.data
-    assert not hass.services.has_service(DOMAIN, "write_tag")
+    assert hass.services.has_service(DOMAIN, "write_tag")
 
 
 async def test_no_warnings_on_setup(

@@ -205,7 +205,9 @@ them with **Remove custom entities**.
 ## Actions
 
 Forward smartphone events to the controller, or write any variable. Target a
-HIQ-Home binary sensor or a device of the controller.
+HIQ-Home binary sensor or a device of the controller: the action writes to the
+controller the target belongs to, also after renaming the entity. A target
+whose controller isn't loaded is an error.
 
 | Action                  | What it does                                                                     |
 | ----------------------- | -------------------------------------------------------------------------------- |
