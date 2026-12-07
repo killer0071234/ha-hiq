@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from homeassistant.components.light import ColorMode
 from homeassistant.core import HomeAssistant, State
@@ -496,3 +498,62 @@ async def test_d10_restores_color(
 
     assert tuple(hass.states.get(D10_RGB).attributes["hs_color"]) == (240, 30)
     assert hass.states.get(D10_WHITE).attributes["color_temp_kelvin"] == 3000
+
+
+async def test_d10_color_mode_change_reloads(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    enable_all_entities: None,
+) -> None:
+    """Test a changed color mode reloads the entry, the light gets the new mode."""
+    controller = await _setup_d10(hass, aioclient_mock, mock_config_entry)
+    assert hass.states.get(D10_DIMMER).attributes["supported_color_modes"] == [
+        ColorMode.BRIGHTNESS
+    ]
+
+    # eg: changed by the color mode select, an action or CyPro
+    controller.values["c1000.ld05_color_mode_00"] = "2"
+    await refresh(hass, mock_config_entry)
+    # the reloaded entities read their values with the next poll
+    await refresh(hass, mock_config_entry)
+
+    state = hass.states.get(D10_DIMMER)
+    assert state.attributes["supported_color_modes"] == [ColorMode.COLOR_TEMP]
+    assert state.attributes["color_mode"] == ColorMode.COLOR_TEMP
+
+
+@pytest.mark.parametrize("value", ["0", "?"])
+async def test_d10_color_mode_unchanged_no_reload(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    enable_all_entities: None,
+    value: str,
+) -> None:
+    """Test the same or an unknown color mode doesn't reload the entry."""
+    controller = await _setup_d10(hass, aioclient_mock, mock_config_entry)
+    controller.values["c1000.ld05_color_mode_00"] = value
+
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        await refresh(hass, mock_config_entry)
+
+    reload.assert_not_called()
+
+
+async def test_d10_color_modes_changed_reload_once(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    enable_all_entities: None,
+) -> None:
+    """Test outputs changed together reload the entry only once."""
+    controller = await _setup_d10(hass, aioclient_mock, mock_config_entry)
+    controller.values["c1000.ld05_color_mode_00"] = "1"
+    controller.values["c1000.ld05_color_mode_01"] = "2"
+
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        await refresh(hass, mock_config_entry)
+        await refresh(hass, mock_config_entry)
+
+    reload.assert_called_once_with(mock_config_entry.entry_id)
