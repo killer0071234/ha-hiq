@@ -276,7 +276,8 @@ temperature is the one of the heating / cooling medium.
 
 ## number
 
-All `number` entities are disabled by default.
+All built-in `number` entities are disabled by default. Custom numbers can be
+added too, see [Custom entities](../README.md#custom-entities).
 
 ### Device `cXXXX.thYY thermostat`
 
@@ -425,7 +426,7 @@ One button for every defined scene.
 | `cXXXX scenes`          | Scenes and their store buttons                                      |
 | `Inputs cXXXX.mmYY`     | Button events of the inputs of an LC / LD unit                      |
 | `cXXXX weather`         | Weather station                                                     |
-| `cXXXX custom`          | Custom sensors and selects                                          |
+| `cXXXX custom`          | Custom sensors, selects and numbers                                 |
 | light / blind           | One per LC / LD / BC output, with its parameters                    |
 
 Newer controllers report the card id and firmware of every IEX expansion unit

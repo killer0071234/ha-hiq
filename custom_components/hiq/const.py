@@ -196,3 +196,8 @@ SERVICE_WRITE_TAG = "write_tag"
 # Schemas
 CONF_TAG = "tag"
 CONF_INDEX = "index"
+# custom numbers: range and step in shown units, scale = shown value / raw value
+CONF_MIN = "min"
+CONF_MAX = "max"
+CONF_STEP = "step"
+CONF_SCALE = "scale"

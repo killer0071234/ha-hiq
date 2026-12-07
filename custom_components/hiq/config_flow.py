@@ -16,6 +16,10 @@ from cybro import CybroError
 from cybro import Device
 from cybro.abus import AbusResponseError
 from cybro.abus import scan
+from homeassistant.components.number import DEVICE_CLASS_UNITS as NUMBER_UNITS
+from homeassistant.components.number import DOMAIN as NUMBER_DOMAIN
+from homeassistant.components.number import NumberDeviceClass
+from homeassistant.components.number import NumberMode
 from homeassistant.components.select import DOMAIN as SELECT_DOMAIN
 from homeassistant.components.sensor import CONF_STATE_CLASS
 from homeassistant.components.sensor import DEVICE_CLASS_UNITS
@@ -30,6 +34,7 @@ from homeassistant.const import CONF_ADDRESS
 from homeassistant.const import CONF_DEVICE_CLASS
 from homeassistant.const import CONF_HOST
 from homeassistant.const import CONF_IP_ADDRESS
+from homeassistant.const import CONF_MODE
 from homeassistant.const import CONF_NAME
 from homeassistant.const import CONF_OPTIONS
 from homeassistant.const import CONF_PASSWORD
@@ -65,6 +70,10 @@ from homeassistant.helpers.selector import TextSelectorType
 from . import COMBINED_SCHEMA
 from .const import CONF_CONNECTION
 from .const import CONF_INDEX
+from .const import CONF_MAX
+from .const import CONF_MIN
+from .const import CONF_SCALE
+from .const import CONF_STEP
 from .const import CONF_TAG
 from .const import CONNECTION_DIRECT
 from .const import CONNECTION_SCGI
@@ -134,6 +143,16 @@ def _tag_selector(handler: SchemaCommonFlowHandler) -> SelectSelector:
             mode=SelectSelectorMode.DROPDOWN,
             sort=True,
         )
+    )
+
+
+async def get_number_setup(handler: SchemaCommonFlowHandler) -> vol.Schema:
+    """Return number setup schema."""
+    return vol.Schema(
+        {
+            vol.Required(CONF_TAG): _tag_selector(handler),
+            **NUMBER_SETUP,
+        }
     )
 
 
@@ -209,6 +228,52 @@ SELECT_SETUP = {
     ),
 }
 
+
+def _number_field() -> NumberSelector:
+    """Return a box for a number with any decimals."""
+    return NumberSelector(NumberSelectorConfig(step="any", mode=NumberSelectorMode.BOX))
+
+
+NUMBER_SETUP = {
+    vol.Optional(CONF_NAME): TextSelector(),
+    vol.Required(CONF_MIN, default=0): _number_field(),
+    vol.Required(CONF_MAX, default=100): _number_field(),
+    vol.Required(CONF_STEP, default=1): _number_field(),
+    vol.Required(CONF_SCALE, default=1): _number_field(),
+    vol.Optional(CONF_DEVICE_CLASS): SelectSelector(
+        SelectSelectorConfig(
+            options=[cls.value for cls in NumberDeviceClass],
+            mode=SelectSelectorMode.DROPDOWN,
+            # the number device classes are also sensor device classes
+            translation_key="sensor_device_class",
+            sort=True,
+        )
+    ),
+    vol.Optional(CONF_UNIT_OF_MEASUREMENT): SelectSelector(
+        SelectSelectorConfig(
+            options=sorted(
+                {
+                    str(unit)
+                    for units in NUMBER_UNITS.values()
+                    for unit in units
+                    if unit is not None
+                }
+            ),
+            custom_value=True,
+            mode=SelectSelectorMode.DROPDOWN,
+            translation_key="sensor_unit_of_measurement",
+            sort=True,
+        )
+    ),
+    vol.Required(CONF_MODE, default=NumberMode.BOX.value): SelectSelector(
+        SelectSelectorConfig(
+            options=[NumberMode.BOX.value, NumberMode.SLIDER.value],
+            mode=SelectSelectorMode.LIST,
+            translation_key="number_mode",
+        )
+    ),
+}
+
 DATA_SCHEMA_PLC = vol.Schema(PLC_SETUP)
 
 DATA_SCHEMA_DIRECT = vol.Schema(DIRECT_SETUP)
@@ -225,6 +290,8 @@ DATA_SCHEMA_DISCOVERED = vol.Schema(
 DATA_SCHEMA_EDIT_SELECT = vol.Schema(SELECT_SETUP)
 
 DATA_SCHEMA_EDIT_SENSOR = vol.Schema(SENSOR_SETUP)
+
+DATA_SCHEMA_EDIT_NUMBER = vol.Schema(NUMBER_SETUP)
 
 
 class ControllerError(Exception):
@@ -347,7 +414,7 @@ async def validate_sensor_setup(
 EDIT_PLATFORM = "_edit_platform"
 
 # platforms of the custom entities, in the order they are listed
-CUSTOM_PLATFORMS = (SENSOR_DOMAIN, SELECT_DOMAIN)
+CUSTOM_PLATFORMS = (SENSOR_DOMAIN, SELECT_DOMAIN, NUMBER_DOMAIN)
 
 
 def _entity_key(platform: str, index: int) -> str:
@@ -485,6 +552,69 @@ async def validate_select_edit(
     return {}
 
 
+def _check_number(user_input: dict[str, Any]) -> None:
+    """Check range, step and scale of a custom number.
+
+    The variable holds whole numbers: minimum, maximum and step must be whole
+    multiples of the scale, so every value of the range can be written.
+    """
+    if user_input[CONF_MIN] >= user_input[CONF_MAX]:
+        raise SchemaFlowError("number_min_max")
+    if user_input[CONF_STEP] <= 0:
+        raise SchemaFlowError("number_step")
+    if user_input[CONF_SCALE] <= 0:
+        raise SchemaFlowError("number_scale")
+    scale = user_input[CONF_SCALE]
+
+    def is_multiple(value: float) -> bool:
+        return abs(value / scale - round(value / scale)) <= 1e-6
+
+    if not is_multiple(user_input[CONF_STEP]):
+        raise SchemaFlowError("number_step_scale")
+    if not (is_multiple(user_input[CONF_MIN]) and is_multiple(user_input[CONF_MAX])):
+        raise SchemaFlowError("number_range_scale")
+
+
+async def validate_number_setup(
+    handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
+) -> dict[str, Any]:
+    """Validate number input."""
+    _check_number(user_input)
+    user_input[CONF_UNIQUE_ID] = str(uuid.uuid1())
+
+    # Default name is tag name
+    if user_input.get(CONF_NAME) is None:
+        user_input[CONF_NAME] = user_input[CONF_TAG]
+
+    numbers: list[dict[str, Any]] = handler.options.setdefault(NUMBER_DOMAIN, [])
+    numbers.append(user_input)
+    return {}
+
+
+async def get_edit_number_suggested_values(
+    handler: SchemaCommonFlowHandler,
+) -> dict[str, Any]:
+    """Return suggested values for number editing."""
+    return dict(handler.options[NUMBER_DOMAIN][handler.flow_state["_idx"]])
+
+
+async def validate_number_edit(
+    handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
+) -> dict[str, Any]:
+    """Update edited number."""
+    _check_number(user_input)
+    handler.options.pop(EDIT_PLATFORM, None)
+    number: dict[str, Any] = handler.options[NUMBER_DOMAIN][handler.flow_state["_idx"]]
+    # Default name is tag name, the tag is not part of the edit form
+    if user_input.get(CONF_NAME) is None:
+        user_input[CONF_NAME] = number[CONF_TAG]
+    number.update(user_input)
+    for key in DATA_SCHEMA_EDIT_NUMBER.schema:
+        if isinstance(key, vol.Optional) and key not in user_input:
+            number.pop(key, None)
+    return {}
+
+
 async def get_remove_entity_schema(handler: SchemaCommonFlowHandler) -> vol.Schema:
     """Return schema for custom entity removal."""
     return vol.Schema(
@@ -532,6 +662,11 @@ OPTIONS_FLOW = {
         suggested_values=None,
         validate_user_input=validate_select_setup,
     ),
+    "add_number": SchemaFlowFormStep(
+        get_number_setup,
+        suggested_values=None,
+        validate_user_input=validate_number_setup,
+    ),
     "select_edit_entity": SchemaFlowFormStep(
         get_select_entity_schema,
         suggested_values=None,
@@ -547,6 +682,11 @@ OPTIONS_FLOW = {
         DATA_SCHEMA_EDIT_SELECT,
         suggested_values=get_edit_select_suggested_values,
         validate_user_input=validate_select_edit,
+    ),
+    "edit_number": SchemaFlowFormStep(
+        DATA_SCHEMA_EDIT_NUMBER,
+        suggested_values=get_edit_number_suggested_values,
+        validate_user_input=validate_number_edit,
     ),
     "remove_entity": SchemaFlowFormStep(
         get_remove_entity_schema,

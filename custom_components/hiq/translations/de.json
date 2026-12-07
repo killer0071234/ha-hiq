@@ -108,7 +108,12 @@
       "no_answer": "Die Steuerung antwortet nicht. Prüfe NAD und IP-Adresse, ob die Steuerung erreichbar ist und ob UDP-Port 8442 zwischen Home Assistant und Steuerung blockiert ist.",
       "access_denied": "Die Steuerung hat die Verbindung abgelehnt. Prüfe das A-Bus Passwort.",
       "no_program": "Die Steuerung antwortet, aber es läuft kein Programm oder die Allokationstabelle fehlt. Starte das Programm oder sende die Allokationstabelle in CyPro an die Steuerung.",
-      "invalid_ip": "Gib eine IPv4-Adresse ein, z. B. 192.168.1.50, oder lass das Feld leer."
+      "invalid_ip": "Gib eine IPv4-Adresse ein, z. B. 192.168.1.50, oder lass das Feld leer.",
+      "number_min_max": "Das Minimum muss kleiner als das Maximum sein.",
+      "number_step": "Die Schrittweite muss größer als 0 sein.",
+      "number_scale": "Der Skalierungsfaktor muss größer als 0 sein.",
+      "number_step_scale": "Die Schrittweite muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein, z. B. Schrittweite 0,5 mit Faktor 0,1.",
+      "number_range_scale": "Minimum und Maximum müssen ganzzahlige Vielfache des Skalierungsfaktors sein, z. B. 0,5 mit Faktor 0,1."
     },
     "abort": {
       "already_configured": "Diese HIQ Steuerung ist bereits eingerichtet.",
@@ -132,10 +137,11 @@
       },
       "add_entity": {
         "title": "Benutzerdefinierte Entität hinzufügen",
-        "description": "Wähle die Art der Entität.\n- Sensor: zeigt den Wert einer Variable.\n- Auswahl: schreibt einen von mehreren Werten in eine Variable.",
+        "description": "Wähle die Art der Entität.\n- Sensor: zeigt den Wert einer Variable.\n- Auswahl: schreibt einen von mehreren Werten in eine Variable.\n- Zahl: setzt eine Variable auf einen Wert in einem Bereich.",
         "menu_options": {
           "add_sensor": "Sensor",
-          "add_select": "Auswahl"
+          "add_select": "Auswahl",
+          "add_number": "Zahl"
         }
       },
       "add_sensor": {
@@ -209,7 +215,7 @@
           "index": "Entität"
         },
         "data_description": {
-          "index": "Benutzerdefinierter Sensor oder Auswahl dieser Steuerung."
+          "index": "Benutzerdefinierter Sensor, Auswahl oder Zahl dieser Steuerung."
         }
       },
       "remove_entity": {
@@ -219,7 +225,57 @@
           "index": "Entitäten"
         },
         "data_description": {
-          "index": "Benutzerdefinierte Sensoren und Auswahlen dieser Steuerung."
+          "index": "Benutzerdefinierte Sensoren, Auswahlen und Zahlen dieser Steuerung."
+        }
+      },
+      "add_number": {
+        "title": "Benutzerdefinierte Zahl hinzufügen",
+        "description": "Füge eine Zahl hinzu, die eine Variable der Steuerung auf einen Wert in einem Bereich setzt. Sie zeigt den aktuellen Wert der Variable.",
+        "data": {
+          "name": "Name",
+          "tag": "Variable der Steuerung",
+          "min": "Minimum",
+          "max": "Maximum",
+          "step": "Schrittweite",
+          "scale": "Skalierungsfaktor",
+          "device_class": "Geräteklasse",
+          "unit_of_measurement": "Maßeinheit",
+          "mode": "Anzeige"
+        },
+        "data_description": {
+          "name": "Name der Zahl in Home Assistant.",
+          "tag": "Variable, die gelesen und geschrieben wird, z. B. th00_setpoint. Die Variable enthält ganze Zahlen. Die Liste zeigt alle Variablen dieser Steuerung.",
+          "min": "Kleinster Wert, der gesetzt werden kann, in der angezeigten Einheit. Muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein.",
+          "max": "Größter Wert, der gesetzt werden kann, in der angezeigten Einheit. Muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein.",
+          "step": "Schrittweite des Werts in der angezeigten Einheit. Muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein.",
+          "scale": "Angezeigter Wert = Variable × Skalierungsfaktor. Z. B. zeigt 0,1 den Wert 215 als 21,5 und schreibt 21,5 als 215. 1 zeigt die Variable unverändert.",
+          "device_class": "Art der Zahl. Legt das Symbol und die passenden Einheiten fest.",
+          "unit_of_measurement": "Einheit des angezeigten Werts. Wähle eine aus der Liste oder gib eine eigene ein. Sie muss zur Geräteklasse passen.",
+          "mode": "Zeige die Zahl als Eingabefeld oder als Schieberegler."
+        }
+      },
+      "edit_number": {
+        "title": "Benutzerdefinierte Zahl bearbeiten",
+        "description": "Ändere die Einstellungen der benutzerdefinierten Zahl. Die Variable kann nicht geändert werden.",
+        "data": {
+          "name": "Name",
+          "min": "Minimum",
+          "max": "Maximum",
+          "step": "Schrittweite",
+          "scale": "Skalierungsfaktor",
+          "device_class": "Geräteklasse",
+          "unit_of_measurement": "Maßeinheit",
+          "mode": "Anzeige"
+        },
+        "data_description": {
+          "name": "Name der Zahl in Home Assistant.",
+          "min": "Kleinster Wert, der gesetzt werden kann, in der angezeigten Einheit. Muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein.",
+          "max": "Größter Wert, der gesetzt werden kann, in der angezeigten Einheit. Muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein.",
+          "step": "Schrittweite des Werts in der angezeigten Einheit. Muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein.",
+          "scale": "Angezeigter Wert = Variable × Skalierungsfaktor. Z. B. zeigt 0,1 den Wert 215 als 21,5 und schreibt 21,5 als 215. 1 zeigt die Variable unverändert.",
+          "device_class": "Art der Zahl. Legt das Symbol und die passenden Einheiten fest.",
+          "unit_of_measurement": "Einheit des angezeigten Werts. Wähle eine aus der Liste oder gib eine eigene ein. Sie muss zur Geräteklasse passen.",
+          "mode": "Zeige die Zahl als Eingabefeld oder als Schieberegler."
         }
       }
     },
@@ -227,7 +283,12 @@
       "select_options_empty": "Füge mindestens eine Option hinzu.",
       "select_option_invalid": "Gib jede Option als Bezeichnung=Wert mit einer ganzen Zahl als Wert ein, z. B. eco=1.",
       "select_option_duplicate_label": "Jede Bezeichnung darf nur einmal verwendet werden.",
-      "select_option_duplicate_value": "Jeder Wert darf nur einmal verwendet werden."
+      "select_option_duplicate_value": "Jeder Wert darf nur einmal verwendet werden.",
+      "number_min_max": "Das Minimum muss kleiner als das Maximum sein.",
+      "number_step": "Die Schrittweite muss größer als 0 sein.",
+      "number_scale": "Der Skalierungsfaktor muss größer als 0 sein.",
+      "number_step_scale": "Die Schrittweite muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein, z. B. Schrittweite 0,5 mit Faktor 0,1.",
+      "number_range_scale": "Minimum und Maximum müssen ganzzahlige Vielfache des Skalierungsfaktors sein, z. B. 0,5 mit Faktor 0,1."
     }
   },
   "entity": {
@@ -632,6 +693,12 @@
     "direct_pick": {
       "options": {
         "manual": "Adresse (NAD) selbst eingeben"
+      }
+    },
+    "number_mode": {
+      "options": {
+        "box": "Eingabefeld",
+        "slider": "Schieberegler"
       }
     }
   },

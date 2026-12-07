@@ -108,7 +108,12 @@
       "no_answer": "The controller doesn't answer. Check the NAD and the IP address, that the controller is online and that UDP port 8442 isn't blocked between Home Assistant and the controller.",
       "access_denied": "The controller refused the connection. Check the A-bus password.",
       "no_program": "The controller answers, but runs no program or has no allocation table. Start the program, or send the allocation table to the controller in CyPro.",
-      "invalid_ip": "Enter an IPv4 address, e.g. 192.168.1.50, or leave the field empty."
+      "invalid_ip": "Enter an IPv4 address, e.g. 192.168.1.50, or leave the field empty.",
+      "number_min_max": "The minimum must be smaller than the maximum.",
+      "number_step": "The step must be greater than 0.",
+      "number_scale": "The scale factor must be greater than 0.",
+      "number_step_scale": "The step must be a whole multiple of the scale factor, e.g. step 0.5 with scale 0.1.",
+      "number_range_scale": "Minimum and maximum must be whole multiples of the scale factor, e.g. 0.5 with scale 0.1."
     },
     "abort": {
       "already_configured": "This HIQ controller is already configured.",
@@ -132,10 +137,11 @@
       },
       "add_entity": {
         "title": "Add custom entity",
-        "description": "Choose the type of entity.\n- Sensor: shows the value of a variable.\n- Select: writes one of several values to a variable.",
+        "description": "Choose the type of entity.\n- Sensor: shows the value of a variable.\n- Select: writes one of several values to a variable.\n- Number: sets a variable to a value in a range.",
         "menu_options": {
           "add_sensor": "Sensor",
-          "add_select": "Select"
+          "add_select": "Select",
+          "add_number": "Number"
         }
       },
       "add_sensor": {
@@ -209,7 +215,7 @@
           "index": "Entity"
         },
         "data_description": {
-          "index": "Custom sensor or select of this controller."
+          "index": "Custom sensor, select or number of this controller."
         }
       },
       "remove_entity": {
@@ -219,7 +225,57 @@
           "index": "Entities"
         },
         "data_description": {
-          "index": "Custom sensors and selects of this controller."
+          "index": "Custom sensors, selects and numbers of this controller."
+        }
+      },
+      "add_number": {
+        "title": "Add custom number",
+        "description": "Add a number that sets a controller variable to a value in a range. It shows the current value of the variable.",
+        "data": {
+          "name": "Name",
+          "tag": "Controller variable",
+          "min": "Minimum",
+          "max": "Maximum",
+          "step": "Step",
+          "scale": "Scale factor",
+          "device_class": "Device class",
+          "unit_of_measurement": "Unit of measurement",
+          "mode": "Display mode"
+        },
+        "data_description": {
+          "name": "Name of the number in Home Assistant.",
+          "tag": "Variable to read and write, e.g. th00_setpoint. The variable holds whole numbers. The list shows all variables of this controller.",
+          "min": "Smallest value that can be set, in the shown unit. Must be a whole multiple of the scale factor.",
+          "max": "Largest value that can be set, in the shown unit. Must be a whole multiple of the scale factor.",
+          "step": "Step size of the value, in the shown unit. Must be a whole multiple of the scale factor.",
+          "scale": "Shown value = variable × scale factor. E.g. 0.1 shows 215 as 21.5 and writes 21.5 as 215. 1 shows the variable as it is.",
+          "device_class": "Type of the number. Sets the icon and the units that fit.",
+          "unit_of_measurement": "Unit of the shown value. Choose one from the list or enter your own. It must fit the device class.",
+          "mode": "Show the number as an input box or a slider."
+        }
+      },
+      "edit_number": {
+        "title": "Edit custom number",
+        "description": "Change the settings of the custom number. The variable cannot be changed.",
+        "data": {
+          "name": "Name",
+          "min": "Minimum",
+          "max": "Maximum",
+          "step": "Step",
+          "scale": "Scale factor",
+          "device_class": "Device class",
+          "unit_of_measurement": "Unit of measurement",
+          "mode": "Display mode"
+        },
+        "data_description": {
+          "name": "Name of the number in Home Assistant.",
+          "min": "Smallest value that can be set, in the shown unit. Must be a whole multiple of the scale factor.",
+          "max": "Largest value that can be set, in the shown unit. Must be a whole multiple of the scale factor.",
+          "step": "Step size of the value, in the shown unit. Must be a whole multiple of the scale factor.",
+          "scale": "Shown value = variable × scale factor. E.g. 0.1 shows 215 as 21.5 and writes 21.5 as 215. 1 shows the variable as it is.",
+          "device_class": "Type of the number. Sets the icon and the units that fit.",
+          "unit_of_measurement": "Unit of the shown value. Choose one from the list or enter your own. It must fit the device class.",
+          "mode": "Show the number as an input box or a slider."
         }
       }
     },
@@ -227,7 +283,12 @@
       "select_options_empty": "Add at least one option.",
       "select_option_invalid": "Enter each option as label=value with a whole number as value, e.g. eco=1.",
       "select_option_duplicate_label": "Each option label may only be used once.",
-      "select_option_duplicate_value": "Each option value may only be used once."
+      "select_option_duplicate_value": "Each option value may only be used once.",
+      "number_min_max": "The minimum must be smaller than the maximum.",
+      "number_step": "The step must be greater than 0.",
+      "number_scale": "The scale factor must be greater than 0.",
+      "number_step_scale": "The step must be a whole multiple of the scale factor, e.g. step 0.5 with scale 0.1.",
+      "number_range_scale": "Minimum and maximum must be whole multiples of the scale factor, e.g. 0.5 with scale 0.1."
     }
   },
   "selector": {
@@ -300,6 +361,12 @@
     "direct_pick": {
       "options": {
         "manual": "Enter the address (NAD) manually"
+      }
+    },
+    "number_mode": {
+      "options": {
+        "box": "Input box",
+        "slider": "Slider"
       }
     }
   },
