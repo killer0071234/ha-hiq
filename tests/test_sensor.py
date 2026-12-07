@@ -11,6 +11,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
 )
 
 from custom_components.hiq.const import DOMAIN
+from custom_components.hiq.sensor import value_precision
 
 from .common import setup_with_tags
 
@@ -21,7 +22,7 @@ async def test_power_meter_energy(
     mock_config_entry: MockConfigEntry,
     enable_all_entities: None,
 ) -> None:
-    """Test energy counters are total increasing, the real energy in Wh resolution."""
+    """Test energy counters are total increasing, the real energy not rounded."""
     await setup_with_tags(
         hass,
         aioclient_mock,
@@ -52,7 +53,7 @@ async def test_power_meter_energy(
         )
     assert states == {
         "power_meter_energy": ("123", "kWh", "total_increasing"),
-        "power_meter_energy_real": ("120.183", "kWh", "total_increasing"),
+        "power_meter_energy_real": ("120.1826171875", "kWh", "total_increasing"),
         "power_meter_energy_watthours": ("4567", "Wh", "total_increasing"),
     }
 
@@ -258,3 +259,41 @@ async def test_enocean_general_error(
     state = hass.states.get(entity_id)
     assert state.attributes["friendly_name"] == "c1000 diagnostic EnOcean general error"
     assert state.state == "off"
+
+
+@pytest.mark.parametrize(
+    ("value", "val_fact", "precision"),
+    [
+        ("2304", 0.1, 1),
+        ("231", 1.0, 0),
+        ("120.1826171875", 1.0, 10),
+        ("20", 0.097751711, 2),
+        (None, 0.1, 1),
+    ],
+)
+def test_value_precision(value: str | None, val_fact: float, precision: int) -> None:
+    """Test the precision keeps the raw decimals and those of the factor."""
+    assert value_precision(value, val_fact) == precision
+
+
+async def test_scaled_value_not_rounded_to_display(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    enable_all_entities: None,
+) -> None:
+    """Test a voltage in 0.1 V keeps its decimal, the display precision is 0."""
+    await setup_with_tags(
+        hass,
+        aioclient_mock,
+        mock_config_entry,
+        {"power_meter_error": "0", "power_meter_voltage": "2304"},
+    )
+
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, "c1000.power_meter_voltage"
+    )
+    state = hass.states.get(entity_id)
+    assert state.state == "230.4"
+    entry = er.async_get(hass).async_get(entity_id)
+    assert entry.options["sensor"]["suggested_display_precision"] == 0
