@@ -78,7 +78,7 @@ The button inputs of the LC and LD units, **direct connection only**. All
 
 | Name         | Controller var                          | Event types                                                  |
 | ------------ | --------------------------------------- | ------------------------------------------------------------ |
-| Input ixZZ   | `cXXXX.lcYY_ixZZ`, `cXXXX.ldYY_ixZZ`    | `short_press`, `short_release`, `long_press`, `long_release` |
+| Input ixZZ   | `cXXXX.lcYY_ixZZ`, `cXXXX.ldYY_ixZZ`    | `press_start`, `press_end`, `long_press_start`, `long_press_end` |
 
 The device is `Inputs cXXXX.lcYY` / `Inputs cXXXX.ldYY`. The events come from
 socket 1 ("HIQ-to-HIQ sync") of the HIQ program, which the controller sends to
@@ -86,26 +86,53 @@ UDP port 8442 of Home Assistant. They are only created if the program of the
 controller has this socket. A press held for 1 s is a long press. An event can
 be lost on the network, it isn't sent again.
 
-Example automation (the state is the time of the last event, so every press
-triggers, also the same event type twice):
+The event types are the standard button types of Home Assistant:
+
+| Controller event | Event type         |
+| ---------------- | ------------------ |
+| 0 short press    | `press_start`      |
+| 1 short release  | `press_end`        |
+| 2 long press     | `long_press_start` |
+| 3 long release   | `long_press_end`   |
+
+So the button triggers of Home Assistant 2026.12 and later work with them:
+`button.pressed` fires on a short press, `button.held` when it is held for
+1 s (`button.hold_ended` on its release). Example automation:
 
 ```yaml
 triggers:
-  - trigger: state
-    entity_id: event.lights_inputs_c1000_lc00_input_ix03
-    not_from:
-      - unavailable
-      - unknown
-conditions:
-  - condition: state
-    entity_id: event.lights_inputs_c1000_lc00_input_ix03
-    attribute: event_type
-    state: long_press
-actions:
-  - action: light.turn_off
+  - trigger: button.pressed
     target:
-      area_id: living_room
+      entity_id: event.lights_inputs_c1000_lc00_input_ix03
+    id: short
+  - trigger: button.held
+    target:
+      entity_id: event.lights_inputs_c1000_lc00_input_ix03
+    id: long
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: short
+        sequence:
+          - action: light.toggle
+            target:
+              area_id: living_room
+      - conditions:
+          - condition: trigger
+            id: long
+        sequence:
+          - action: light.turn_off
+            target:
+              area_id: living_room
 ```
+
+Before 2026.12, use the `event.received` trigger (or a state trigger on the
+entity, its state is the time of the last event) and check the `event_type`.
+
+Up to version 0.8.1 the event types were `short_press`, `short_release`,
+`long_press` and `long_release`: automations that check these names must be
+changed to the new ones.
 
 ## climate
 

@@ -279,10 +279,10 @@
         "state_attributes": {
           "event_type": {
             "state": {
-              "short_press": "Kurz gedrückt",
-              "short_release": "Kurz losgelassen",
-              "long_press": "Lang gedrückt",
-              "long_release": "Lang losgelassen"
+              "press_start": "Gedrückt",
+              "press_end": "Kurz losgelassen",
+              "long_press_start": "Lang gedrückt",
+              "long_press_end": "Lang losgelassen"
             }
           }
         }

@@ -5,6 +5,7 @@ from datetime import timedelta
 from typing import Final
 
 from cybro.abus import SocketDef
+from homeassistant.components.event import ButtonEventType
 
 # Integration domain
 DOMAIN = "hiq"
@@ -134,7 +135,14 @@ HIQ_SOCKET = SocketDef(
 # socket_command of a button input event: argument 0 is the input number
 # (0..79: lc00..lc07, 100..139: ld00..ld03), argument 1 the event type
 SOCKET_INPUT_EVENT = 0
-INPUT_EVENT_TYPES = ["short_press", "short_release", "long_press", "long_release"]
+# standard button event types, in the order of the socket (0 short press,
+# 1 short release, 2 long press, 3 long release), for the button triggers
+INPUT_EVENT_TYPES = [
+    ButtonEventType.PRESS_START,
+    ButtonEventType.PRESS_END,
+    ButtonEventType.LONG_PRESS_START,
+    ButtonEventType.LONG_PRESS_END,
+]
 # every socket message refreshes the values, not before this delay [s]
 SOCKET_REFRESH_DELAY = 1.0
 # input events per second, more are dropped (A-bus frames can be forged)
