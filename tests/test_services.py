@@ -294,3 +294,47 @@ async def test_target_not_loaded(
         )
 
     assert controller.writes == []
+
+
+async def test_target_partly_not_loaded(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test nothing is written if one of the targeted controllers isn't loaded."""
+    second = await add_controller(hass, controller, 1001)
+    device_id = (
+        er.async_get(hass)
+        .async_get("light.lights_light_c1001_lc00_qx00_light")
+        .device_id
+    )
+    assert await hass.config_entries.async_unload(second.entry_id)
+    await hass.async_block_till_done()
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            "home_event",
+            {"entity_id": LIGHT, "device_id": device_id},
+            blocking=True,
+        )
+
+    assert controller.writes == []
+
+
+async def test_target_of_other_integration(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test an entity of another integration doesn't stop the write."""
+    er.async_get(hass).async_get_or_create("light", "demo", "other")
+
+    await hass.services.async_call(
+        DOMAIN,
+        "home_event",
+        {"entity_id": [LIGHT, "light.demo_other"]},
+        blocking=True,
+    )
+
+    assert controller.writes == [("c1000.smartphone_home_event", "1")]

@@ -637,7 +637,7 @@
   },
   "exceptions": {
     "no_loaded_controller": {
-      "message": "Keiner der gewählten HIQ-Home-Controller ist geladen."
+      "message": "Ein gewählter HIQ-Home-Controller ist nicht geladen."
     }
   }
 }

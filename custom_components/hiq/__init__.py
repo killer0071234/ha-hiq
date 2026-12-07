@@ -263,30 +263,36 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 def _target_coordinators(
     hass: HomeAssistant, data: dict
 ) -> list[HiqDataUpdateCoordinator]:
-    """Return the loaded controllers of the targeted entities and devices.
+    """Return the controllers of the targeted HIQ-Home entities and devices.
 
-    Raises ServiceValidationError if a target was given, but none of its
-    controllers is loaded.
+    Raises ServiceValidationError if a target was given and its controller
+    isn't loaded, before anything is written.
     """
     entries: list[str] = []
     entity_registry = er.async_get(hass)
     for entity_id in data.get(ATTR_ENTITY_ID) or []:
-        if (entity := entity_registry.async_get(entity_id)) and entity.config_entry_id:
+        entity = entity_registry.async_get(entity_id)
+        if entity and entity.platform == DOMAIN and entity.config_entry_id:
             entries.append(entity.config_entry_id)
     device_registry = dr.async_get(hass)
     for device_id in data.get(ATTR_DEVICE_ID) or []:
         if device := device_registry.async_get(device_id):
-            entries.extend(device.config_entries)
+            entries.extend(
+                entry_id
+                for entry_id in device.config_entries
+                if (entry := hass.config_entries.async_get_entry(entry_id))
+                and entry.domain == DOMAIN
+            )
 
+    if not data.get(ATTR_ENTITY_ID) and not data.get(ATTR_DEVICE_ID):
+        return []
     loaded = hass.data.get(DOMAIN, {})
-    coordinators = [
-        loaded[entry] for entry in dict.fromkeys(entries) if entry in loaded
-    ]
-    if not coordinators and (data.get(ATTR_ENTITY_ID) or data.get(ATTR_DEVICE_ID)):
+    entries = list(dict.fromkeys(entries))
+    if not entries or any(entry not in loaded for entry in entries):
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="no_loaded_controller"
         )
-    return coordinators
+    return [loaded[entry] for entry in entries]
 
 
 async def _async_write_tags(

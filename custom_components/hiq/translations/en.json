@@ -703,7 +703,7 @@
   },
   "exceptions": {
     "no_loaded_controller": {
-      "message": "None of the targeted HIQ-Home controllers is loaded."
+      "message": "A targeted HIQ-Home controller is not loaded."
     }
   }
 }
