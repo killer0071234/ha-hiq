@@ -1357,3 +1357,64 @@ class TestArrayVariables:
         assert result["type"] is FlowResultType.FORM
         assert result["errors"] == {"base": error}
         assert "sensor" not in init_integration.options
+
+    @pytest.mark.parametrize(
+        ("platform", "invalid", "valid"),
+        [
+            ("select", {"options": ["high"]}, {"options": ["high=250"]}),
+            ("number", {"min": 10, "max": 5}, {"min": 0, "max": 255}),
+        ],
+    )
+    async def test_array_element_after_other_error(
+        self,
+        hass: HomeAssistant,
+        init_integration: MockConfigEntry,
+        platform: str,
+        invalid: dict,
+        valid: dict,
+    ) -> None:
+        """Test another error keeps the input as entered, the retry works."""
+        entry = init_integration
+        user_input = {"tag": "room_level", "array_index": 2}
+        result = await _add_entity_step(hass, entry, platform)
+
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {**user_input, **invalid}
+        )
+        assert result["type"] is FlowResultType.FORM
+        assert result["errors"]
+        # the form comes back as entered, not with room_level[2] and no index
+        suggested = _suggested_values(result)
+        assert suggested["tag"] == "room_level"
+        assert suggested["array_index"] == 2
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {**user_input, **valid}
+        )
+
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        assert entry.options[platform][0]["tag"] == "room_level[2]"
+
+    async def test_preview_array_element(
+        self,
+        hass: HomeAssistant,
+        hass_ws_client,
+        init_integration: MockConfigEntry,
+    ) -> None:
+        """Test the binary sensor preview reads the chosen array element."""
+        result = await _add_entity_step(hass, init_integration, "binary_sensor")
+
+        client, msg = await _start_preview(
+            hass_ws_client,
+            result["flow_id"],
+            {"tag": "room_level", "array_index": 2},
+        )
+
+        assert msg["success"]
+        # the element is polled from now on: unknown until the next poll
+        event = (await client.receive_json())["event"]
+        if event["state"] == "unknown":
+            event = (await client.receive_json())["event"]
+        assert event["state"] == "on"
+        assert event["attributes"]["friendly_name"] == (
+            "room_level[2] (room_level[2] = 250)"
+        )

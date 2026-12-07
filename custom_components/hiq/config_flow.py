@@ -190,23 +190,30 @@ ARRAY_INDEX_FIELD = {
 }
 
 
-def _apply_array_index(
-    handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
-) -> None:
-    """Store an array element as tag[index], check the index fits the variable."""
+def _array_tag(handler: SchemaCommonFlowHandler, user_input: dict[str, Any]) -> str:
+    """Return the variable to store, eg: scene_status[3] for an array element.
+
+    Checks the index fits the variable. user_input is not changed: a later
+    error shows the form again with the input as entered.
+    """
     tag: str = user_input[CONF_TAG]
     index = user_input.get(CONF_ARRAY_INDEX)
     size = _array_sizes(handler).get(tag)
     if size is None:
         if index is not None:
             raise SchemaFlowError("array_index_not_array")
-        return
+        return tag
     if index is None:
         raise SchemaFlowError("array_index_missing")
     if index != int(index) or not 0 <= index < size:
         raise SchemaFlowError("array_index_range")
-    del user_input[CONF_ARRAY_INDEX]
-    user_input[CONF_TAG] = f"{tag}[{int(index)}]"
+    return f"{tag}[{int(index)}]"
+
+
+def _set_array_tag(user_input: dict[str, Any], tag: str) -> None:
+    """Store the variable of _array_tag, once all checks passed."""
+    user_input.pop(CONF_ARRAY_INDEX, None)
+    user_input[CONF_TAG] = tag
 
 
 async def get_number_setup(handler: SchemaCommonFlowHandler) -> vol.Schema:
@@ -492,7 +499,7 @@ async def validate_sensor_setup(
     handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
 ) -> dict[str, Any]:
     """Validate sensor input."""
-    _apply_array_index(handler, user_input)
+    _set_array_tag(user_input, _array_tag(handler, user_input))
     user_input[CONF_UNIQUE_ID] = str(uuid.uuid1())
 
     # Default name is tag name
@@ -510,7 +517,7 @@ async def validate_binary_sensor_setup(
     handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
 ) -> dict[str, Any]:
     """Validate binary sensor input, the template selector checks the syntax."""
-    _apply_array_index(handler, user_input)
+    _set_array_tag(user_input, _array_tag(handler, user_input))
     user_input[CONF_UNIQUE_ID] = str(uuid.uuid1())
 
     # Default name is tag name
@@ -584,8 +591,10 @@ async def validate_select_setup(
     handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
 ) -> dict[str, Any]:
     """Validate select input."""
-    _apply_array_index(handler, user_input)
-    user_input[CONF_OPTIONS] = _parse_select_options(user_input[CONF_OPTIONS])
+    tag = _array_tag(handler, user_input)
+    options = _parse_select_options(user_input[CONF_OPTIONS])
+    _set_array_tag(user_input, tag)
+    user_input[CONF_OPTIONS] = options
     user_input[CONF_UNIQUE_ID] = str(uuid.uuid1())
 
     # Default name is tag name
@@ -725,8 +734,9 @@ async def validate_number_setup(
     handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
 ) -> dict[str, Any]:
     """Validate number input."""
-    _apply_array_index(handler, user_input)
+    tag = _array_tag(handler, user_input)
     _check_number(user_input)
+    _set_array_tag(user_input, tag)
     user_input[CONF_UNIQUE_ID] = str(uuid.uuid1())
 
     # Default name is tag name
@@ -899,6 +909,9 @@ def ws_start_preview(
     coordinator = hass.data[DOMAIN].get(flow["handler"])
     user_input: dict[str, Any] = msg["user_input"]
     tag = user_input.get(CONF_TAG) or flow["context"].get(PREVIEW_TAG)
+    index = user_input.get(CONF_ARRAY_INDEX)
+    if tag and isinstance(index, (int, float)) and index == int(index):
+        tag = f"{tag}[{int(index)}]"
     if coordinator is None or not tag:
         connection.send_result(msg["id"])
         return
