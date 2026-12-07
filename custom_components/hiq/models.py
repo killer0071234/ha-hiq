@@ -65,13 +65,18 @@ def module_device_info(
     return {"model": model, "sw_version": sw_version}
 
 
+def controller_identifier(nad: int) -> tuple[str, str]:
+    """Return the device identifier of a controller, eg: ("hiq", "c1000")."""
+    return (DOMAIN, f"c{nad}")
+
+
 def thermostat_device_info(
     coordinator: HiqDataUpdateCoordinator, th_prefix: str
 ) -> DeviceInfo:
     """Return the device info of a thermostat, eg: c1000.th00."""
     versions = {"model": DEVICE_DESCRIPTION, "sw_version": DEVICE_SW_VERSION}
     return DeviceInfo(
-        identifiers={(coordinator.cybro.nad, f"{th_prefix} thermostat")},
+        identifiers={(DOMAIN, f"{th_prefix} thermostat")},
         manufacturer=MANUFACTURER,
         name=f"{th_prefix} thermostat",
         suggested_area=AREA_CLIMATE,
@@ -85,7 +90,7 @@ def thermostat_device_info(
 def hvac_device_info(coordinator: HiqDataUpdateCoordinator, prefix: str) -> DeviceInfo:
     """Return the device info of the global hvac settings, eg: c1000."""
     return DeviceInfo(
-        identifiers={(coordinator.cybro.nad, f"{prefix} HVAC")},
+        identifiers={(DOMAIN, f"{prefix} HVAC")},
         manufacturer=MANUFACTURER,
         name=f"{prefix} HVAC",
         suggested_area=AREA_CLIMATE,

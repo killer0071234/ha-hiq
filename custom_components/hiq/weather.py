@@ -48,7 +48,7 @@ async def async_setup_entry(
         return
 
     dev_info = DeviceInfo(
-        identifiers={(DOMAIN, coordinator.cybro.nad, "weather")},
+        identifiers={(DOMAIN, f"c{coordinator.cybro.nad} weather")},
         manufacturer=MANUFACTURER,
         name=f"c{coordinator.cybro.nad} weather",
         suggested_area=AREA_WEATHER,

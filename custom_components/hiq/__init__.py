@@ -52,6 +52,7 @@ from .const import SERVICE_PRESENCE_SIGNAL
 from .const import SERVICE_WRITE_TAG
 from .coordinator import HiqDataUpdateCoordinator
 from .discovery import async_setup_discovery
+from .models import controller_identifier
 from .transport import async_get_transport
 from .transport import async_release_transport
 from .scene import scene_status_tags
@@ -171,9 +172,73 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             version=version,
         )
 
-    LOGGER.info("Migration to version %s successful", version)
+    # 3.1 -> 3.2: device identifiers are ("hiq", text) like the others
+    if version == 3 and entry.minor_version < 2:
+        _migrate_device_identifiers(hass, entry)
+        hass.config_entries.async_update_entry(entry, minor_version=2)
+
+    LOGGER.info(
+        "Migration to version %s.%s successful", entry.version, entry.minor_version
+    )
 
     return True
+
+
+def _new_identifier(identifier: tuple, nad: int) -> tuple:
+    """Return the ("hiq", text) identifier of an old device identifier.
+
+    Before 3.2 the controller was ("hiq", NAD), thermostats and the HVAC
+    settings (NAD, name) and the weather station ("hiq", NAD, "weather").
+    """
+    own = str(nad)
+    if len(identifier) == 2 and str(identifier[1]) == own and identifier[0] == DOMAIN:
+        return controller_identifier(nad)
+    if (
+        len(identifier) == 3
+        and identifier[0] == DOMAIN
+        and str(identifier[1]) == own
+        and identifier[2] == "weather"
+    ):
+        return (DOMAIN, f"c{nad} weather")
+    if (
+        len(identifier) == 2
+        and str(identifier[0]) == own
+        and isinstance(identifier[1], str)
+    ):
+        return (DOMAIN, identifier[1])
+    return identifier
+
+
+def _migrate_device_identifiers(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Change the identifiers of the entry's devices, keeping each device.
+
+    The device id stays, so its area, name and automations are kept. A
+    device whose new identifier another device already has is left as it is.
+    """
+    nad = entry.options.get(CONF_ADDRESS)
+    if nad is None:
+        return
+    registry = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+        identifiers = {_new_identifier(i, nad) for i in device.identifiers}
+        if identifiers == device.identifiers:
+            continue
+        others = registry.async_get_devices(
+            identifiers=identifiers, config_entry_id=entry.entry_id
+        )
+        if any(other.id != device.id for other in others):
+            LOGGER.warning(
+                "Device %s keeps its identifiers %s, a device with %s exists",
+                device.name,
+                device.identifiers,
+                identifiers,
+            )
+            continue
+        LOGGER.debug("Device %s: identifiers %s", device.name, identifiers)
+        try:
+            registry.async_update_device(device.id, new_identifiers=identifiers)
+        except dr.DeviceIdentifierCollisionError as err:
+            LOGGER.warning("Device %s keeps its identifiers: %s", device.name, err)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -213,7 +278,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Register the controller first, so other devices can reference it
     controller = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
-        identifiers={(DOMAIN, coordinator.cybro.nad)},
+        identifiers={controller_identifier(coordinator.cybro.nad)},
         manufacturer=MANUFACTURER,
         name=f"c{coordinator.cybro.nad} diagnostic",
         suggested_area=AREA_SYSTEM,

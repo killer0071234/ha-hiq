@@ -60,6 +60,7 @@ from .const import MANUFACTURER_URL
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
 from .models import HiqEntity
+from .models import controller_identifier
 from .models import custom_device_info
 from .models import thermostat_device_info
 from .models import hvac_device_info
@@ -180,7 +181,7 @@ def add_system_tags(
     res: list[HiqSensorEntity] = []
     var_prefix = f"c{coordinator.cybro.nad}."
     dev_info = DeviceInfo(
-        identifiers={(DOMAIN, coordinator.cybro.nad)},
+        identifiers={controller_identifier(coordinator.cybro.nad)},
         manufacturer=MANUFACTURER,
         name=f"c{coordinator.cybro.nad} diagnostic",
         suggested_area=AREA_SYSTEM,

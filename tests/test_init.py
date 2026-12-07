@@ -17,7 +17,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
 )
 
-from custom_components.hiq import get_write_req_th
+from custom_components.hiq import _new_identifier, get_write_req_th
 from custom_components.hiq.const import DOMAIN
 from custom_components.hiq.coordinator import HiqDataUpdateCoordinator
 
@@ -373,7 +373,7 @@ async def test_devices_linked_to_controller(
     devices = dr.async_entries_for_config_entry(
         device_registry, init_integration.entry_id
     )
-    controller = next(d for d in devices if (DOMAIN, NAD) in d.identifiers)
+    controller = next(d for d in devices if (DOMAIN, f"c{NAD}") in d.identifiers)
     children = [d for d in devices if d.id != controller.id]
 
     assert controller.name == f"c{NAD} diagnostic"
@@ -454,3 +454,111 @@ async def test_no_warnings_on_setup(
         )
     ]
     assert problems == []
+
+
+# device identifiers before 3.2 -> after
+OLD_IDENTIFIERS = {
+    (DOMAIN, NAD): (DOMAIN, f"c{NAD}"),
+    (NAD, f"c{NAD}.th00 thermostat"): (DOMAIN, f"c{NAD}.th00 thermostat"),
+    (NAD, f"c{NAD} HVAC"): (DOMAIN, f"c{NAD} HVAC"),
+    (DOMAIN, NAD, "weather"): (DOMAIN, f"c{NAD} weather"),
+}
+
+
+async def test_migrate_device_identifiers(
+    hass: HomeAssistant,
+    controller: FakeController,
+    mock_config_entry: MockConfigEntry,
+    enable_all_entities: None,
+) -> None:
+    """Test the devices keep their id, area and entities with new identifiers."""
+    mock_config_entry.add_to_hass(hass)
+    registry = dr.async_get(hass)
+    old_devices = {
+        old: registry.async_get_or_create(
+            config_entry_id=mock_config_entry.entry_id, identifiers={old}
+        ).id
+        for old in OLD_IDENTIFIERS
+    }
+    thermostat = old_devices[(NAD, f"c{NAD}.th00 thermostat")]
+    registry.async_update_device(thermostat, area_id="bedroom", name_by_user="Bed")
+
+    assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert mock_config_entry.minor_version == 2
+    for old, new in OLD_IDENTIFIERS.items():
+        device = registry.async_get_device_by_identifier(
+            new, mock_config_entry.entry_id
+        )
+        assert device is not None
+        assert device.id == old_devices[old]
+        assert device.identifiers == {new}
+    device = registry.async_get(thermostat)
+    assert (device.area_id, device.name_by_user) == ("bedroom", "Bed")
+    # the entities are on the kept devices, no device was added for them
+    climate = er.async_get(hass).async_get(
+        er.async_get(hass).async_get_entity_id(
+            "climate", DOMAIN, f"c{NAD}.th00_thermostat"
+        )
+    )
+    assert climate.device_id == thermostat
+    assert all(
+        identifier[0] == DOMAIN and isinstance(identifier[1], str)
+        for device in dr.async_entries_for_config_entry(
+            registry, mock_config_entry.entry_id
+        )
+        for identifier in device.identifiers
+    )
+
+
+async def test_migrate_device_identifier_taken(
+    hass: HomeAssistant,
+    controller: FakeController,
+    mock_config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test a device whose new identifier exists already is left as it is."""
+    mock_config_entry.add_to_hass(hass)
+    registry = dr.async_get(hass)
+    old = registry.async_get_or_create(
+        config_entry_id=mock_config_entry.entry_id,
+        identifiers={(NAD, f"c{NAD} HVAC")},
+    )
+    new = registry.async_get_or_create(
+        config_entry_id=mock_config_entry.entry_id,
+        identifiers={(DOMAIN, f"c{NAD} HVAC")},
+    )
+
+    assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert registry.async_get(old.id).identifiers == {(NAD, f"c{NAD} HVAC")}
+    assert registry.async_get(new.id).identifiers == {(DOMAIN, f"c{NAD} HVAC")}
+    assert "keeps its identifiers" in caplog.text
+
+
+async def test_new_entry_needs_no_migration(hass: HomeAssistant) -> None:
+    """Test entries of the config flow are created with the current version."""
+    from custom_components.hiq.config_flow import HiqFlowHandler
+
+    assert (HiqFlowHandler.VERSION, HiqFlowHandler.MINOR_VERSION) == (3, 2)
+
+
+@pytest.mark.parametrize(
+    "identifier",
+    [
+        (DOMAIN, f"c{NAD}"),
+        (DOMAIN, f"c{NAD}.lc00_qx00"),
+        (DOMAIN, f"{NAD} scenes"),
+        (DOMAIN, f"{NAD} custom"),
+        (DOMAIN, f"c{NAD}.power_meter"),
+        (DOMAIN, 1001),
+        (1001, "c1001 HVAC"),
+        ("other", NAD),
+        (DOMAIN,),
+    ],
+)
+def test_new_identifier_keeps_others(identifier: tuple) -> None:
+    """Test current identifiers and those of other controllers are kept."""
+    assert _new_identifier(identifier, NAD) == identifier
