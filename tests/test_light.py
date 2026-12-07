@@ -523,7 +523,7 @@ async def test_d10_color_mode_change_reloads(
     assert state.attributes["color_mode"] == ColorMode.COLOR_TEMP
 
 
-@pytest.mark.parametrize("value", ["0", "?"])
+@pytest.mark.parametrize("value", ["0", "?", ""])
 async def test_d10_color_mode_unchanged_no_reload(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,
@@ -531,7 +531,7 @@ async def test_d10_color_mode_unchanged_no_reload(
     enable_all_entities: None,
     value: str,
 ) -> None:
-    """Test the same or an unknown color mode doesn't reload the entry."""
+    """Test the same, an unknown or an empty color mode doesn't reload the entry."""
     controller = await _setup_d10(hass, aioclient_mock, mock_config_entry)
     controller.values["c1000.ld05_color_mode_00"] = value
 
