@@ -209,6 +209,7 @@ class HiqUpdateCover(HiqEntity, CoverEntity):
         """Write the blind setpoint (closed percentage, -1 stops), if it exists."""
         if self._setpoint_var != "":
             await self.coordinator.cybro.write_var(self._setpoint_var, value)
+            await self.coordinator.async_refresh()
 
     async def async_open_cover(self, **kwargs: Any) -> None:
         """Move the cover up."""

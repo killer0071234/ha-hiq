@@ -92,6 +92,30 @@ async def test_blind_control(
     assert controller.written(SETPOINT) == [written]
 
 
+@pytest.mark.parametrize(
+    ("service", "moving", "expected"),
+    [
+        ("open_cover", "bc00_qxs00_up", "opening"),
+        ("close_cover", "bc00_qxs00_dn", "closing"),
+    ],
+)
+async def test_blind_state_after_command(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+    service: str,
+    moving: str,
+    expected: str,
+) -> None:
+    """Test the state is read again right after a command, not at the next poll."""
+    # the controller starts the motor when the setpoint is written
+    controller.values[f"c1000.{moving}"] = "1"
+
+    await call_service(hass, "cover", service, BLIND)
+
+    assert hass.states.get(BLIND).state == expected
+
+
 def _device(hass: HomeAssistant, entity_id: str) -> dr.DeviceEntry:
     """Return the device of an entity."""
     entry = er.async_get(hass).async_get(entity_id)

@@ -469,7 +469,7 @@ async def test_three_phase_power_meter_voltage(
             "sensor", DOMAIN, f"c1000.power_meter_voltage{phase}"
         )
         voltages[phase] = hass.states.get(entity_id).state
-    assert voltages == {"": "230.0", "1": "242.0", "2": "239.0", "3": "239.0"}
+    assert voltages == {"": "230.0", "1": "242.0", "2": "239.3", "3": "239.2"}
 
 
 POWER_METER_NAMES = {

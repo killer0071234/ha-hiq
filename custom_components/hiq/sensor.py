@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from math import ceil
+from math import log10
 from dataclasses import dataclass
 from datetime import datetime
 from re import search
@@ -224,7 +226,7 @@ def add_system_tags(
                 "entity_registry_enabled_default": False,
                 "suggested_display_precision": 0,
             }
-        elif key in (f"{var_prefix}scan_frequency"):
+        elif key == f"{var_prefix}scan_frequency":
             description = {
                 "native_unit_of_measurement": UnitOfFrequency.HERTZ,
                 "entity_registry_enabled_default": False,
@@ -632,6 +634,18 @@ def add_hvac_tags(
     return None
 
 
+def value_precision(value: str | None, val_fact: float) -> int:
+    """Return the decimals of a scaled value, eg: 1 for "2304" * 0.1.
+
+    The decimals of the raw value, plus those the factor adds, so scaling
+    never rounds a value (the frontend rounds it for display).
+    """
+    decimals = len(value.partition(".")[2]) if value else 0
+    if val_fact >= 1:
+        return decimals
+    return decimals + ceil(-log10(val_fact) - 1e-9)
+
+
 class HiqSensorEntity(HiqEntity, SensorEntity):
     """Defines a HIQ-Home sensor entity."""
 
@@ -668,8 +682,12 @@ class HiqSensorEntity(HiqEntity, SensorEntity):
         if self._value_template is not None:
             return self.coordinator.get_template_value(self._var, self._value_template)
 
+        # full precision of the scaled value, the frontend rounds for display
+        raw = self.coordinator.data.vars.get(self._var)
         return self.coordinator.get_value(
-            self._var, self._val_fact, self.suggested_display_precision
+            self._var,
+            self._val_fact,
+            value_precision(raw.value if raw else None, self._val_fact),
         )
 
     @property
