@@ -602,3 +602,209 @@ async def test_options_flow_edit_sensor_default_name(
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["sensor"][0]["name"] == "th00_max_time"
+
+
+async def _add_number(
+    hass: HomeAssistant, entry: MockConfigEntry, user_input: dict
+) -> dict:
+    result = await _add_entity_step(hass, entry, "number")
+    return await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input
+    )
+
+
+SETPOINT_NUMBER = {
+    "tag": "th00_setpoint",
+    "name": "Setpoint",
+    "min": 5,
+    "max": 30,
+    "step": 0.5,
+    "scale": 0.1,
+    "device_class": "temperature",
+    "unit_of_measurement": "°C",
+    "mode": "slider",
+}
+
+
+async def test_options_flow_add_entity_offers_number(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Test a number can be added like a sensor or a select."""
+    result = await _options_menu(hass, init_integration, "add_entity")
+
+    assert result["menu_options"] == ["add_sensor", "add_select", "add_number"]
+
+
+async def test_options_flow_add_number(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test a custom number shows the scaled value and writes the raw value."""
+    entry = init_integration
+
+    result = await _add_number(hass, entry, SETPOINT_NUMBER)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await _reload_data(hass, entry)
+
+    [number] = entry.options["number"]
+    assert number == {**SETPOINT_NUMBER, "unique_id": number["unique_id"]}
+    [entity_id] = _custom_entities(hass, entry)
+    assert entity_id.startswith("number.")
+    state = hass.states.get(entity_id)
+    assert state.state == "22.0"
+    assert state.name.endswith("Setpoint")
+    assert state.attributes["min"] == 5
+    assert state.attributes["max"] == 30
+    assert state.attributes["step"] == 0.5
+    assert state.attributes["mode"] == "slider"
+    assert state.attributes["unit_of_measurement"] == "°C"
+    assert state.attributes["device_class"] == "temperature"
+    assert state.attributes["variable"] == "c1000.th00_setpoint"
+
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": entity_id, "value": 21.5},
+        blocking=True,
+    )
+    assert controller.written("c1000.th00_setpoint") == ["215"]
+
+
+async def test_options_flow_add_number_defaults(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test a number with only a variable: 0..100 in steps of 1, unscaled box."""
+    entry = init_integration
+    result = await _add_entity_step(hass, entry, "number")
+    defaults = {
+        str(key): key.default()
+        for key in result["data_schema"].schema
+        if callable(key.default)
+    }
+    assert defaults == {"min": 0, "max": 100, "step": 1, "scale": 1, "mode": "box"}
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"tag": "th00_max_time", **defaults}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await _reload_data(hass, entry)
+
+    assert entry.options["number"][0]["name"] == "th00_max_time"
+    [entity_id] = _custom_entities(hass, entry)
+    state = hass.states.get(entity_id)
+    assert state.state == "60"
+    assert state.attributes["mode"] == "box"
+    assert "unit_of_measurement" not in state.attributes
+
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": entity_id, "value": 75}, blocking=True
+    )
+    assert controller.written("c1000.th00_max_time") == ["75"]
+
+
+@pytest.mark.parametrize(
+    ("changes", "error"),
+    [
+        ({"min": 30, "max": 30}, "number_min_max"),
+        ({"min": 31}, "number_min_max"),
+        ({"step": 0}, "number_step"),
+        ({"scale": 0}, "number_scale"),
+        ({"scale": -0.1}, "number_scale"),
+        ({"step": 0.25}, "number_step_scale"),
+    ],
+)
+async def test_options_flow_add_number_invalid(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    changes: dict,
+    error: str,
+) -> None:
+    """Test an invalid range, step or scale shows an error and adds nothing."""
+    result = await _add_number(hass, init_integration, {**SETPOINT_NUMBER, **changes})
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": error}
+    assert "number" not in init_integration.options
+
+
+async def test_options_flow_edit_number(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Test editing a custom number keeps its entity and drops cleared fields."""
+    entry = init_integration
+    await _add_number(hass, entry, SETPOINT_NUMBER)
+    await _reload_data(hass, entry)
+    [entity_id] = _custom_entities(hass, entry)
+    unique_id = entry.options["number"][0]["unique_id"]
+
+    result = await _options_step(hass, entry, "select_edit_entity")
+    assert result["data_schema"].schema["index"].container == {
+        "number:0": "Setpoint (Number)"
+    }
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"index": "number:0"}
+    )
+    assert result["step_id"] == "edit_number"
+    assert "tag" not in result["data_schema"].schema
+    assert _suggested_values(result)["scale"] == 0.1
+
+    edited = {k: v for k, v in SETPOINT_NUMBER.items() if k != "tag"}
+    edited.pop("unit_of_measurement")
+    edited.pop("device_class")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**edited, "max": 25, "mode": "box"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await _reload_data(hass, entry)
+
+    [number] = entry.options["number"]
+    assert number["max"] == 25
+    assert number["mode"] == "box"
+    assert "unit_of_measurement" not in number
+    assert "device_class" not in number
+    assert number["unique_id"] == unique_id
+    assert _custom_entities(hass, entry) == [entity_id]
+    state = hass.states.get(entity_id)
+    assert state.attributes["max"] == 25
+    assert "unit_of_measurement" not in state.attributes
+
+
+async def test_options_flow_edit_number_invalid(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Test an invalid edit shows an error and keeps the number."""
+    entry = init_integration
+    await _add_number(hass, entry, SETPOINT_NUMBER)
+    await _reload_data(hass, entry)
+    result = await _options_step(hass, entry, "select_edit_entity")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"index": "number:0"}
+    )
+    edited = {k: v for k, v in SETPOINT_NUMBER.items() if k != "tag"}
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**edited, "min": 40}
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "number_min_max"}
+    assert entry.options["number"][0]["min"] == 5
+
+
+async def test_options_flow_remove_number(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Test a removed custom number is removed from states and registry."""
+    entry = init_integration
+    await _add_number(hass, entry, SETPOINT_NUMBER)
+    await _reload_data(hass, entry)
+    [entity_id] = _custom_entities(hass, entry)
+
+    await _remove_entities(hass, entry, "number:0")
+
+    assert entry.options["number"] == []
+    assert hass.states.get(entity_id) is None
+    assert er.async_get(hass).async_get(entity_id) is None

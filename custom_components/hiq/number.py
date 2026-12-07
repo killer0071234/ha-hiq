@@ -10,11 +10,17 @@ from re import search
 from re import sub
 
 from cybro import VarType
+from homeassistant.components.number import DOMAIN as NUMBER_DOMAIN
 from homeassistant.components.number import NumberDeviceClass
 from homeassistant.components.number import NumberEntity
 from homeassistant.components.number import NumberEntityDescription
 from homeassistant.components.number import NumberMode
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_DEVICE_CLASS
+from homeassistant.const import CONF_MODE
+from homeassistant.const import CONF_NAME
+from homeassistant.const import CONF_UNIQUE_ID
+from homeassistant.const import CONF_UNIT_OF_MEASUREMENT
 from homeassistant.const import UnitOfTemperature
 from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant
@@ -26,11 +32,17 @@ from homeassistant.helpers.typing import StateType
 from . import get_write_req_th
 from .const import ATTR_DESCRIPTION
 from .const import ATTR_VARIABLE
+from .const import CONF_MAX
+from .const import CONF_MIN
+from .const import CONF_SCALE
+from .const import CONF_STEP
+from .const import CONF_TAG
 from .const import DOMAIN
 from .const import LOGGER
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
 from .models import HiqEntity
+from .models import custom_device_info
 from .models import thermostat_device_info
 from .models import hvac_device_info
 from .parameters import find_module_parameters
@@ -59,6 +71,49 @@ async def async_setup_entry(
         async_add_entities(hvac_tags)
 
     async_add_entities(add_module_parameters(coordinator))
+
+    async_add_entities(add_custom_numbers(coordinator, entry))
+
+
+def _decimals(value: float) -> int:
+    """Return the decimals of a number, eg: 2 for 0.05."""
+    return len(f"{value:g}".partition(".")[2])
+
+
+def add_custom_numbers(
+    coordinator: HiqDataUpdateCoordinator, entry: ConfigEntry
+) -> list[HiqNumberEntity]:
+    """Return the user defined numbers of the config entry options."""
+    var_prefix = f"c{coordinator.cybro.nad}."
+    dev_info = custom_device_info(coordinator)
+    res: list[HiqNumberEntity] = []
+    for number in entry.options.get(NUMBER_DOMAIN, []):
+        scale, step = number[CONF_SCALE], number[CONF_STEP]
+        device_class = number.get(CONF_DEVICE_CLASS)
+        res.append(
+            HiqNumberEntity(
+                coordinator=coordinator,
+                # no translation key, the name is user defined
+                entity_description=NumberEntityDescription(
+                    key=f"{var_prefix}{number[CONF_TAG]}",
+                    name=number[CONF_NAME],
+                    has_entity_name=True,
+                    native_min_value=number[CONF_MIN],
+                    native_max_value=number[CONF_MAX],
+                    native_step=step,
+                    native_unit_of_measurement=number.get(CONF_UNIT_OF_MEASUREMENT),
+                    device_class=NumberDeviceClass(device_class)
+                    if device_class
+                    else None,
+                ),
+                unique_id=number[CONF_UNIQUE_ID],
+                mode=NumberMode(number[CONF_MODE]),
+                val_fact=scale,
+                display_precision=max(_decimals(scale), _decimals(step)),
+                dev_info=dev_info,
+            )
+        )
+    return res
 
 
 @dataclass
@@ -284,7 +339,8 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
         """Initialize a HIQ-Home number entity."""
         super().__init__(coordinator=coordinator)
         self.entity_description = entity_description
-        self._attr_unique_id = unique_id or entity_description.key
+        self._var = entity_description.key
+        self._attr_unique_id = unique_id or self._var
         self._var_write_req = var_write_req
         # the tags to write a value, if it is not written to the variable itself
         self._write_tags = write_tags
@@ -292,16 +348,17 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
         self._attr_mode = mode
 
         LOGGER.debug(self._attr_unique_id)
-        self.poll_var(self._attr_unique_id, var_type)
+        self.poll_var(self._var, var_type)
         self._val_fact = val_fact
         self._attr_suggested_display_precision = display_precision
-        self.entity_description.native_step = self._val_fact
+        # one raw unit, unless the description has its own step
+        self._attr_native_step = entity_description.native_step or self._val_fact
 
     @property
     def native_value(self) -> datetime | StateType | None:
         """Return the state of the number."""
         return self.coordinator.get_value(
-            self._attr_unique_id,
+            self._var,
             self._val_fact,
             self._attr_suggested_display_precision,
         )
@@ -310,12 +367,12 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
     def extra_state_attributes(self):
         """Return the state attributes."""
         try:
-            desc = self.coordinator.data.vars[self._attr_unique_id].description
+            desc = self.coordinator.data.vars[self._var].description
         except KeyError:
             desc = "?"
         return {
             ATTR_DESCRIPTION: desc,
-            ATTR_VARIABLE: self._attr_unique_id,
+            ATTR_VARIABLE: self._var,
         }
 
     async def async_set_native_value(self, value: float) -> None:
@@ -324,22 +381,22 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
         new_val = round(value / self._val_fact)
         if self._write_tags:
             tags = self._write_tags(new_val)
-            LOGGER.debug("write value: %s -> %s", self._attr_unique_id, tags)
+            LOGGER.debug("write value: %s -> %s", self._var, tags)
             await self.coordinator.cybro.request(tags)
         elif self._var_write_req:
             LOGGER.debug(
                 "write value: %s -> %s (+%s)",
-                self._attr_unique_id,
+                self._var,
                 new_val,
                 self._var_write_req,
             )
             await self.coordinator.cybro.request(
                 {
-                    self._attr_unique_id: str(new_val),
+                    self._var: str(new_val),
                     self._var_write_req: "1",
                 }
             )
         else:
-            LOGGER.debug("write value: %s -> %s", self._attr_unique_id, new_val)
-            await self.coordinator.cybro.write_var(self._attr_unique_id, new_val)
+            LOGGER.debug("write value: %s -> %s", self._var, new_val)
+            await self.coordinator.cybro.write_var(self._var, new_val)
         await self.coordinator.async_refresh()

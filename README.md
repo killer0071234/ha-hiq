@@ -16,7 +16,7 @@ PLCs running the HIQ software from Robotina d.o.o. / Cybrotech).
 - **Lights** with brightness, RGB and white temperature, **blinds** with
   position, **thermostats**, **scenes**, a **weather station**, a power meter
   and diagnostics.
-- **Custom sensors and selects** for any variable of the controller.
+- **Custom sensors, selects and numbers** for any variable of the controller.
 - **Actions** to send smartphone events (presence, alarm clock, charger, ...)
   to the controller.
 
@@ -123,7 +123,7 @@ The scgi server must run before the controller is added. Use one of:
   address `00:CB:00:…`) is also found when it connects to the network.
 - **Moving from the scgi server to the direct connection.** When the search
   finds a controller that is set up through the scgi server, it offers to
-  connect it directly. Entities, custom sensors and custom selects stay. The
+  connect it directly. Entities and custom entities stay. The
   connection can also be changed with **Reconfigure** in the menu of the entry,
   in both directions.
 - **IP address changes are followed.** Controllers added without an IP address
@@ -177,7 +177,7 @@ variable and its default.
 
 ## Custom entities
 
-Any variable of the controller can become a sensor or a select.
+Any variable of the controller can become a sensor, a select or a number.
 
 [![Open your Home Assistant instance and show an integration.][integration-badge]][integration]
 
@@ -197,6 +197,13 @@ On the HIQ-Home integration, click **Configure → Add custom entity**, then:
   Choosing an option writes its value to the variable. The select shows the
   option of the current value (`unknown` if no option has it). Labels and values
   must be unique, negative values are allowed.
+- **Number**: pick an integer variable, a name, the range (minimum, maximum,
+  step) and the scale factor; unit, device class and the display (input box or
+  slider) are optional. The number shows `variable × scale` and writes
+  `value ÷ scale`, e.g. with scale `0.1` the variable `cXXXX.th00_setpoint`
+  = `215` shows 21.5 °C, and 22 °C writes `220`. Minimum, maximum and step are
+  in the shown unit; the step must be a whole multiple of the scale (0.5 with
+  scale 0.1, not 0.25). Defaults: 0 to 100 in steps of 1, scale 1, input box.
 
 Custom entities belong to the `cXXXX custom` device and are enabled by default.
 Change them with **Configure custom entity** (the variable is fixed) and delete
