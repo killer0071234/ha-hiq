@@ -352,10 +352,10 @@
         "state_attributes": {
           "event_type": {
             "state": {
-              "short_press": "Short press",
-              "short_release": "Short release",
-              "long_press": "Long press",
-              "long_release": "Long release"
+              "press_start": "Press",
+              "press_end": "Short release",
+              "long_press_start": "Long press",
+              "long_press_end": "Long release"
             }
           }
         }

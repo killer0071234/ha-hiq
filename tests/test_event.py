@@ -104,12 +104,12 @@ async def test_button_events(
     await send(hass, socket_controller, 0, 3, 2)
 
     state = hass.states.get(lc_input)
-    assert state.attributes["event_type"] == "long_press"
+    assert state.attributes["event_type"] == "long_press_start"
     assert state.attributes["event_types"] == [
-        "short_press",
-        "short_release",
-        "long_press",
-        "long_release",
+        "press_start",
+        "press_end",
+        "long_press_start",
+        "long_press_end",
     ]
     assert state.attributes["device_class"] == "button"
     assert hass.states.get(ld_input).state == STATE_UNKNOWN
@@ -117,13 +117,18 @@ async def test_button_events(
     # socket_req only makes the program send the socket, it is not checked
     await send(hass, socket_controller, 0, 113, 1, req=0)
 
-    assert hass.states.get(ld_input).attributes["event_type"] == "short_release"
+    assert hass.states.get(ld_input).attributes["event_type"] == "press_end"
 
 
 @pytest.mark.parametrize(("var", "number"), [("lc00_ix03", 3), ("ld01_ix03", 113)])
 @pytest.mark.parametrize(
     ("event", "event_type"),
-    [(0, "short_press"), (1, "short_release"), (2, "long_press"), (3, "long_release")],
+    [
+        (0, "press_start"),
+        (1, "press_end"),
+        (2, "long_press_start"),
+        (3, "long_press_end"),
+    ],
 )
 async def test_event_types(
     hass: HomeAssistant,
@@ -191,7 +196,7 @@ async def test_forged_socket_dropped(
     assert client.ip == "127.0.0.1"
     # from the controller's address
     await send(hass, socket_controller, 0, 3, 2)
-    assert hass.states.get(lc_input).attributes["event_type"] == "long_press"
+    assert hass.states.get(lc_input).attributes["event_type"] == "long_press_start"
     forger.close()
 
 
@@ -214,7 +219,7 @@ async def test_event_limit(
         for change in changes
         if change.data["entity_id"] == lc_input
     ]
-    assert fired == ["short_press", "short_release"]
+    assert fired == ["press_start", "press_end"]
 
 
 async def test_entities(
