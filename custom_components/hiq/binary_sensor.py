@@ -29,6 +29,7 @@ from .const import MANUFACTURER_URL
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
 from .models import HiqEntity
+from .models import controller_identifier
 from .models import thermostat_device_info
 
 TEMPLATE_INVERTED = "{{value | string() == '0'}}"
@@ -85,7 +86,7 @@ def add_system_tags(
     res: list[HiqBinarySensor] = []
     var_prefix = f"c{coordinator.cybro.nad}."
     dev_info = DeviceInfo(
-        identifiers={(DOMAIN, coordinator.cybro.nad)},
+        identifiers={controller_identifier(coordinator.cybro.nad)},
         manufacturer=MANUFACTURER,
         name=f"c{coordinator.cybro.nad} diagnostic",
         suggested_area=AREA_SYSTEM,

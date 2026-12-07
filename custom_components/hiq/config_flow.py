@@ -560,6 +560,7 @@ class HiqFlowHandler(ConfigFlow, domain=DOMAIN):
     """Handle a HIQ-Home config flow."""
 
     VERSION = 3
+    MINOR_VERSION = 2
 
     # the found controller (scan or DHCP)
     _discovered: dict[str, Any] | None = None
