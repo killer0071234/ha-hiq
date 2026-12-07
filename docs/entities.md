@@ -51,7 +51,8 @@ under **Settings → Devices & services → HIQ-Home → entities**.
 | Virtual LC         | ✓        |            |     |                   |
 
 The color mode of each LD-D10-IQ output (`ldNN_color_mode_MM`: standard dimmer,
-RGB or white temperature) is read when the integration starts. The color of an
+RGB or white temperature) is read when the integration starts; when it
+changes, the integration reloads and the light follows. The color of an
 output can only be written, not read back from the module, so the last color set
 from Home Assistant is shown (and kept over a restart). White temperature 0..100 %
 is shown as 2700..6500 K.
@@ -359,7 +360,8 @@ added too, see [Custom entities](../README.md#custom-entities).
 | Input mode | `cXXXX.lcYY_input_mode_ZZ`, `cXXXX.ldYY_input_mode_ZZ` | 0 toggle, 1 staircase timer, 2 motion sensor timer, 3 motion night only, 4 inverse / door sensor, 5 inverse night only, 6 direct / doorbell, 7 event only |
 | Color mode | `cXXXX.ldYY_color_mode_ZZ` (LD only)                   | 0 standard dimmer, 1 RGB, 2 white temperature                                                                                                  |
 
-The light follows a changed color mode after a reload of the integration.
+A changed color mode (by this select, an action or CyPro) reloads the
+integration, so the light gets the new mode with the next poll.
 
 ---
 

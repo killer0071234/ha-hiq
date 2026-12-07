@@ -98,6 +98,8 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         self.has_socket = False
         # transfer time of the controller's program, a new one reloads the entry
         self._program_timestamp: str | None = None
+        # a reload of the entry is scheduled (a new coordinator is made then)
+        self._reload_scheduled = False
 
         # with the entry, async_shutdown runs when it is unloaded
         super().__init__(
@@ -146,13 +148,17 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         if timestamp in ("", "?", "None"):
             return
         if self._program_timestamp not in (None, timestamp):
-            LOGGER.info(
-                "%s has a new program (sent %s), reloading",
-                self.unique_id,
-                timestamp,
-            )
-            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+            self.async_schedule_reload(f"has a new program (sent {timestamp})")
         self._program_timestamp = timestamp
+
+    @callback
+    def async_schedule_reload(self, reason: str) -> None:
+        """Reload the entry once, eg: when entities must be set up again."""
+        if self._reload_scheduled:
+            return
+        self._reload_scheduled = True
+        LOGGER.info("%s %s, reloading", self.unique_id, reason)
+        self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
 
     @callback
     def async_setup_socket(self) -> None:

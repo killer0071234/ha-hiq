@@ -214,7 +214,8 @@ async def test_startup_tags_not_polled_after_setup(
     assert "_iex_card_id" not in polled
     assert "_firmware_version" not in polled
     assert "c1000.ld10_rgb_mode" not in polled
-    assert "c1000.ld11_color_mode_00" not in polled
+    # polled by its light, a changed color mode reloads the entry
+    assert "c1000.ld11_color_mode_00" in polled
 
 
 async def test_startup_tag_polled_by_enabled_entity(

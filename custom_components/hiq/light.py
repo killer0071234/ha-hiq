@@ -15,6 +15,7 @@ from homeassistant.components.light import LightEntityDescription
 from homeassistant.components.light import filter_supported_color_modes
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.core import callback
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import ExtraStoredData
@@ -368,14 +369,37 @@ class HiqColorChannelLight(HiqUpdateLight, RestoreEntity):
         self._hs: tuple[float, float] | None = None
         self._kelvin: int | None = None
         # read during setup, before the platforms (0 standard, 1 rgb, 2 white)
-        res = coordinator.data.vars.get(f"{module}_color_mode_{channel:02d}")
+        self._color_mode_var = f"{module}_color_mode_{channel:02d}"
+        res = coordinator.data.vars.get(self._color_mode_var)
         color_mode = res.value if res is not None else "0"
+        self._setup_color_mode = color_mode
+        # a changed color mode needs a new light, see _handle_coordinator_update
+        if self._color_mode_var in coordinator.data.plc_info.plc_vars:
+            self.poll_var(self._color_mode_var)
         LOGGER.debug("%s color mode -> %s", self._attr_unique_id, color_mode)
         if color_mode == "1":
             self._attr_color_mode = ColorMode.HS
         elif color_mode == "2":
             self._attr_color_mode = ColorMode.COLOR_TEMP
         self._attr_supported_color_modes = {self._attr_color_mode}
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Reload the entry if the color mode of the output was changed.
+
+        The color mode sets the supported color modes, which are fixed once
+        the light is added (changed by the select, an action or CyPro).
+        """
+        res = self.coordinator.data.vars.get(self._color_mode_var)
+        if (
+            res is not None
+            and res.value not in (None, "", "?")
+            and res.value != self._setup_color_mode
+        ):
+            self.coordinator.async_schedule_reload(
+                f"{self._color_mode_var} changed to {res.value}"
+            )
+        super()._handle_coordinator_update()
 
     async def async_added_to_hass(self) -> None:
         """Restore the last written color."""
