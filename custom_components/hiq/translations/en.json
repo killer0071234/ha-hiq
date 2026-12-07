@@ -137,9 +137,10 @@
       },
       "add_entity": {
         "title": "Add custom entity",
-        "description": "Choose the type of entity.\n- Sensor: shows the value of a variable.\n- Select: writes one of several values to a variable.\n- Number: sets a variable to a value in a range.",
+        "description": "Choose the type of entity.\n- Sensor: shows the value of a variable.\n- Binary sensor: shows if a variable is on or off.\n- Select: writes one of several values to a variable.\n- Number: sets a variable to a value in a range.",
         "menu_options": {
           "add_sensor": "Sensor",
+          "add_binary_sensor": "Binary sensor",
           "add_select": "Select",
           "add_number": "Number"
         }
@@ -215,7 +216,7 @@
           "index": "Entity"
         },
         "data_description": {
-          "index": "Custom sensor, select or number of this controller."
+          "index": "Custom sensor, binary sensor, select or number of this controller."
         }
       },
       "remove_entity": {
@@ -225,7 +226,7 @@
           "index": "Entities"
         },
         "data_description": {
-          "index": "Custom sensors, selects and numbers of this controller."
+          "index": "Custom sensors, binary sensors, selects and numbers of this controller."
         }
       },
       "add_number": {
@@ -276,6 +277,36 @@
           "device_class": "Type of the number. Sets the icon and the units that fit.",
           "unit_of_measurement": "Unit of the shown value. Choose one from the list or enter your own. It must fit the device class.",
           "mode": "Show the number as an input box or a slider."
+        }
+      },
+      "add_binary_sensor": {
+        "title": "Add custom binary sensor",
+        "description": "Add a binary sensor that is on when its template is true for the value of a controller variable. The default is on when the variable is not 0. The preview shows the result for the current value.",
+        "data": {
+          "name": "Name",
+          "value_template": "Template",
+          "tag": "Controller variable",
+          "device_class": "Device class"
+        },
+        "data_description": {
+          "name": "Name of the binary sensor in Home Assistant.",
+          "value_template": "The raw value of the variable is value (text). Default: on when it is not 0. Examples: {{ value | float(0) == 0 }} inverted, {{ value | int(0) > 100 }} above 100, {{ value | int(0) != 1 }} not 1, {{ value | int(0) | bitwise_and(4) > 0 }} bit 2.",
+          "tag": "Variable to read, e.g. th00_window. The list shows all variables of this controller.",
+          "device_class": "Type of the binary sensor. Sets the icon and the shown states, e.g. Open / Closed for a window."
+        }
+      },
+      "edit_binary_sensor": {
+        "title": "Edit custom binary sensor",
+        "description": "Change the settings of the custom binary sensor. The variable cannot be changed.",
+        "data": {
+          "name": "Name",
+          "value_template": "Template",
+          "device_class": "Device class"
+        },
+        "data_description": {
+          "name": "Name of the binary sensor in Home Assistant.",
+          "value_template": "The raw value of the variable is value (text). Default: on when it is not 0. Examples: {{ value | float(0) == 0 }} inverted, {{ value | int(0) > 100 }} above 100, {{ value | int(0) != 1 }} not 1, {{ value | int(0) | bitwise_and(4) > 0 }} bit 2.",
+          "device_class": "Type of the binary sensor. Sets the icon and the shown states, e.g. Open / Closed for a window."
         }
       }
     },
@@ -367,6 +398,39 @@
       "options": {
         "box": "Input box",
         "slider": "Slider"
+      }
+    },
+    "binary_sensor_device_class": {
+      "options": {
+        "battery": "Battery",
+        "battery_charging": "Charging",
+        "carbon_monoxide": "Carbon monoxide",
+        "cold": "Cold",
+        "connectivity": "Connectivity",
+        "door": "Door",
+        "garage_door": "Garage door",
+        "gas": "Gas",
+        "glass_break": "Glass break",
+        "heat": "Heat",
+        "light": "Light",
+        "lock": "Lock",
+        "moisture": "Moisture",
+        "motion": "Motion",
+        "moving": "Moving",
+        "occupancy": "Occupancy",
+        "opening": "Opening",
+        "plug": "Plug",
+        "power": "Power",
+        "presence": "Presence",
+        "problem": "Problem",
+        "running": "Running",
+        "safety": "Safety",
+        "smoke": "Smoke",
+        "sound": "Sound",
+        "tamper": "Tampering",
+        "update": "Update",
+        "vibration": "Vibration",
+        "window": "Window"
       }
     }
   },

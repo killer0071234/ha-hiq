@@ -16,7 +16,7 @@ PLCs running the HIQ software from Robotina d.o.o. / Cybrotech).
 - **Lights** with brightness, RGB and white temperature, **blinds** with
   position, **thermostats**, **scenes**, a **weather station**, a power meter
   and diagnostics.
-- **Custom sensors, selects and numbers** for any variable of the controller.
+- **Custom sensors, binary sensors, selects and numbers** for any variable of the controller.
 - **Actions** to send smartphone events (presence, alarm clock, charger, ...)
   to the controller.
 
@@ -177,13 +177,29 @@ variable and its default.
 
 ## Custom entities
 
-Any variable of the controller can become a sensor, a select or a number.
+Any variable of the controller can become a sensor, a binary sensor, a select or a
+number.
 
 [![Open your Home Assistant instance and show an integration.][integration-badge]][integration]
 
 On the HIQ-Home integration, click **Configure → Add custom entity**, then:
 
 - **Sensor**: pick the variable and a name.
+- **Binary sensor**: pick the variable, a name, optionally a device class
+  (e.g. window, motion, problem) and a template that decides when it is on.
+  The template gets the raw value as `value`; the default
+  `{{ value | float(0) != 0 }}` is on for every value except 0. Examples:
+
+  ```text
+  {{ value | float(0) == 0 }}                  inverted: on for 0
+  {{ value | int(0) > 100 }}                   on above 100
+  {{ value | int(0) != 1 }}                    on for every value except 1
+  {{ value | int(0) | bitwise_and(4) > 0 }}    on when bit 2 is set
+  ```
+
+  The form shows a preview with the result for the current value, like the
+  template helper. An unknown value (`?`) or a template error makes the binary
+  sensor unknown.
 - **Select**: pick an integer variable, a name and the options. Each option is
   `label=value`, e.g. for `cXXXX.heating_mode`:
 

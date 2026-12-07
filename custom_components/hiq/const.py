@@ -201,3 +201,5 @@ CONF_MIN = "min"
 CONF_MAX = "max"
 CONF_STEP = "step"
 CONF_SCALE = "scale"
+# custom binary sensors: on when the template is true, by default not 0
+DEFAULT_BINARY_SENSOR_TEMPLATE = "{{ value | float(0) != 0 }}"
