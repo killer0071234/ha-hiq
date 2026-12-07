@@ -1199,3 +1199,36 @@ async def test_binary_sensor_preview_stops_polling(
         pass
     await hass.async_block_till_done()
     assert coordinator._var_users.get(var, 0) == users
+
+
+@pytest.mark.parametrize(
+    ("flow_type", "flow_id", "code"),
+    [
+        ("config_flow", None, "invalid_format"),
+        ("options_flow", "not_a_flow", "flow_not_found"),
+    ],
+)
+async def test_binary_sensor_preview_wrong_flow(
+    hass: HomeAssistant,
+    hass_ws_client,
+    init_integration: MockConfigEntry,
+    flow_type: str,
+    flow_id: str | None,
+    code: str,
+) -> None:
+    """Test a preview of a config flow or an unknown flow fails with an error."""
+    result = await _add_entity_step(hass, init_integration, "binary_sensor")
+    client = await hass_ws_client()
+
+    await client.send_json_auto_id(
+        {
+            "type": "hiq/start_preview",
+            "flow_id": flow_id or result["flow_id"],
+            "flow_type": flow_type,
+            "user_input": {"tag": "th00_setpoint"},
+        }
+    )
+    msg = await client.receive_json()
+
+    assert not msg["success"]
+    assert msg["error"]["code"] == code

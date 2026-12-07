@@ -50,6 +50,7 @@ from homeassistant.core import async_get_hass
 from homeassistant.core import callback
 from homeassistant.exceptions import TemplateError
 from homeassistant.data_entry_flow import AbortFlow
+from homeassistant.data_entry_flow import UnknownFlow
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.template import Template
@@ -807,7 +808,8 @@ class HiqOptionsFlowHandler(SchemaOptionsFlowHandler):
     {
         vol.Required("type"): f"{DOMAIN}/start_preview",
         vol.Required("flow_id"): str,
-        vol.Required("flow_type"): vol.Any("config_flow", "options_flow"),
+        # only the options flow has steps with a preview
+        vol.Required("flow_type"): "options_flow",
         vol.Required("user_input"): dict,
     }
 )
@@ -825,7 +827,11 @@ def ws_start_preview(
     # pylint: disable-next=import-outside-toplevel
     from .binary_sensor import render_is_on
 
-    flow = hass.config_entries.options.async_get(msg["flow_id"])
+    try:
+        flow = hass.config_entries.options.async_get(msg["flow_id"])
+    except UnknownFlow:
+        connection.send_error(msg["id"], "flow_not_found", "Flow not found")
+        return
     coordinator = hass.data[DOMAIN].get(flow["handler"])
     user_input: dict[str, Any] = msg["user_input"]
     tag = user_input.get(CONF_TAG) or flow["context"].get(PREVIEW_TAG)
