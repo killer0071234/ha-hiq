@@ -16,6 +16,9 @@ from cybro import CybroError
 from cybro import Device
 from cybro.abus import AbusResponseError
 from cybro.abus import scan
+from homeassistant.components import websocket_api
+from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.number import DEVICE_CLASS_UNITS as NUMBER_UNITS
 from homeassistant.components.number import DOMAIN as NUMBER_DOMAIN
 from homeassistant.components.number import NumberDeviceClass
@@ -45,9 +48,11 @@ from homeassistant.const import CONF_VALUE_TEMPLATE
 from homeassistant.core import HomeAssistant
 from homeassistant.core import async_get_hass
 from homeassistant.core import callback
+from homeassistant.exceptions import TemplateError
 from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.template import Template
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.schema_config_entry_flow import SchemaCommonFlowHandler
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
@@ -80,6 +85,7 @@ from .const import CONNECTION_SCGI
 from .const import DEFAULT_HOST
 from .const import DEFAULT_PORT
 from .const import DOCS_URL
+from .const import DEFAULT_BINARY_SENSOR_TEMPLATE
 from .const import DOMAIN
 from .const import LOGGER
 from .discovery import CONF_VERSION
@@ -166,6 +172,16 @@ async def get_sensor_setup(handler: SchemaCommonFlowHandler) -> vol.Schema:
     )
 
 
+async def get_binary_sensor_setup(handler: SchemaCommonFlowHandler) -> vol.Schema:
+    """Return binary sensor setup schema."""
+    return vol.Schema(
+        {
+            vol.Required(CONF_TAG): _tag_selector(handler),
+            **BINARY_SENSOR_SETUP,
+        }
+    )
+
+
 async def get_select_setup(handler: SchemaCommonFlowHandler) -> vol.Schema:
     """Return select setup schema."""
     return vol.Schema(
@@ -175,6 +191,27 @@ async def get_select_setup(handler: SchemaCommonFlowHandler) -> vol.Schema:
         }
     )
 
+
+def _number_field() -> NumberSelector:
+    """Return a box for a number with any decimals."""
+    return NumberSelector(NumberSelectorConfig(step="any", mode=NumberSelectorMode.BOX))
+
+
+BINARY_SENSOR_SETUP = {
+    vol.Optional(CONF_NAME): TextSelector(),
+    vol.Optional(CONF_DEVICE_CLASS): SelectSelector(
+        SelectSelectorConfig(
+            options=[cls.value for cls in BinarySensorDeviceClass],
+            mode=SelectSelectorMode.DROPDOWN,
+            translation_key="binary_sensor_device_class",
+            sort=True,
+        )
+    ),
+    # on when the template is true, by default when the variable is not 0
+    vol.Required(
+        CONF_VALUE_TEMPLATE, default=DEFAULT_BINARY_SENSOR_TEMPLATE
+    ): TemplateSelector(),
+}
 
 SENSOR_SETUP = {
     vol.Optional(CONF_NAME): TextSelector(),
@@ -227,11 +264,6 @@ SELECT_SETUP = {
         )
     ),
 }
-
-
-def _number_field() -> NumberSelector:
-    """Return a box for a number with any decimals."""
-    return NumberSelector(NumberSelectorConfig(step="any", mode=NumberSelectorMode.BOX))
 
 
 NUMBER_SETUP = {
@@ -290,6 +322,8 @@ DATA_SCHEMA_DISCOVERED = vol.Schema(
 DATA_SCHEMA_EDIT_SELECT = vol.Schema(SELECT_SETUP)
 
 DATA_SCHEMA_EDIT_SENSOR = vol.Schema(SENSOR_SETUP)
+
+DATA_SCHEMA_EDIT_BINARY_SENSOR = vol.Schema(BINARY_SENSOR_SETUP)
 
 DATA_SCHEMA_EDIT_NUMBER = vol.Schema(NUMBER_SETUP)
 
@@ -410,11 +444,28 @@ async def validate_sensor_setup(
     return {}
 
 
+async def validate_binary_sensor_setup(
+    handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
+) -> dict[str, Any]:
+    """Validate binary sensor input, the template selector checks the syntax."""
+    user_input[CONF_UNIQUE_ID] = str(uuid.uuid1())
+
+    # Default name is tag name
+    if user_input.get(CONF_NAME) is None:
+        user_input[CONF_NAME] = user_input[CONF_TAG]
+
+    binary_sensors: list[dict[str, Any]] = handler.options.setdefault(
+        BINARY_SENSOR_DOMAIN, []
+    )
+    binary_sensors.append(user_input)
+    return {}
+
+
 # options key holding the platform of the entity being edited, until it is saved
 EDIT_PLATFORM = "_edit_platform"
 
 # platforms of the custom entities, in the order they are listed
-CUSTOM_PLATFORMS = (SENSOR_DOMAIN, SELECT_DOMAIN, NUMBER_DOMAIN)
+CUSTOM_PLATFORMS = (SENSOR_DOMAIN, BINARY_SENSOR_DOMAIN, SELECT_DOMAIN, NUMBER_DOMAIN)
 
 
 def _entity_key(platform: str, index: int) -> str:
@@ -431,7 +482,9 @@ def _parse_entity_key(key: str) -> tuple[str, int]:
 def _entity_names(handler: SchemaCommonFlowHandler) -> dict[str, str]:
     """Return the configured custom entity names by key."""
     return {
-        _entity_key(platform, index): f"{config[CONF_NAME]} ({platform.capitalize()})"
+        _entity_key(platform, index): (
+            f"{config[CONF_NAME]} ({platform.replace('_', ' ').capitalize()})"
+        )
         for platform in CUSTOM_PLATFORMS
         for index, config in enumerate(handler.options.get(platform, []))
     }
@@ -486,6 +539,10 @@ async def validate_select_entity(
     """Store the entity to edit in the flow state."""
     platform, index = _parse_entity_key(user_input[CONF_INDEX])
     handler.flow_state["_idx"] = index
+    # the edit form has no variable, the preview takes it from the context
+    handler.parent_handler.context[PREVIEW_TAG] = handler.options[platform][index][
+        CONF_TAG
+    ]
     # the next step is chosen from the options only
     handler.options[EDIT_PLATFORM] = platform
     return {}
@@ -522,6 +579,31 @@ async def validate_sensor_edit(
         if isinstance(key, vol.Optional) and key not in user_input:
             # Key not present, delete keys old value (if present) too
             sensor.pop(key, None)
+    return {}
+
+
+async def get_edit_binary_sensor_suggested_values(
+    handler: SchemaCommonFlowHandler,
+) -> dict[str, Any]:
+    """Return suggested values for binary sensor editing."""
+    idx: int = handler.flow_state["_idx"]
+    return dict(handler.options[BINARY_SENSOR_DOMAIN][idx])
+
+
+async def validate_binary_sensor_edit(
+    handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
+) -> dict[str, Any]:
+    """Update edited binary sensor."""
+    handler.options.pop(EDIT_PLATFORM, None)
+    idx: int = handler.flow_state["_idx"]
+    binary_sensor: dict[str, Any] = handler.options[BINARY_SENSOR_DOMAIN][idx]
+    # Default name is tag name, the tag is not part of the edit form
+    if user_input.get(CONF_NAME) is None:
+        user_input[CONF_NAME] = binary_sensor[CONF_TAG]
+    binary_sensor.update(user_input)
+    for key in DATA_SCHEMA_EDIT_BINARY_SENSOR.schema:
+        if isinstance(key, vol.Optional) and key not in user_input:
+            binary_sensor.pop(key, None)
     return {}
 
 
@@ -657,6 +739,12 @@ OPTIONS_FLOW = {
         suggested_values=None,
         validate_user_input=validate_sensor_setup,
     ),
+    "add_binary_sensor": SchemaFlowFormStep(
+        get_binary_sensor_setup,
+        suggested_values=None,
+        validate_user_input=validate_binary_sensor_setup,
+        preview=DOMAIN,
+    ),
     "add_select": SchemaFlowFormStep(
         get_select_setup,
         suggested_values=None,
@@ -678,6 +766,12 @@ OPTIONS_FLOW = {
         suggested_values=get_edit_sensor_suggested_values,
         validate_user_input=validate_sensor_edit,
     ),
+    "edit_binary_sensor": SchemaFlowFormStep(
+        DATA_SCHEMA_EDIT_BINARY_SENSOR,
+        suggested_values=get_edit_binary_sensor_suggested_values,
+        validate_user_input=validate_binary_sensor_edit,
+        preview=DOMAIN,
+    ),
     "edit_select": SchemaFlowFormStep(
         DATA_SCHEMA_EDIT_SELECT,
         suggested_values=get_edit_select_suggested_values,
@@ -694,6 +788,97 @@ OPTIONS_FLOW = {
         validate_user_input=validate_remove_entity,
     ),
 }
+
+
+# flow context key of the variable shown by the preview of an edited entity
+PREVIEW_TAG = "hiq_preview_tag"
+
+
+class HiqOptionsFlowHandler(SchemaOptionsFlowHandler):
+    """Options flow of the custom entities, with a preview of binary sensors."""
+
+    @staticmethod
+    async def async_setup_preview(hass: HomeAssistant) -> None:
+        """Set up the preview websocket command."""
+        websocket_api.async_register_command(hass, ws_start_preview)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/start_preview",
+        vol.Required("flow_id"): str,
+        vol.Required("flow_type"): vol.Any("config_flow", "options_flow"),
+        vol.Required("user_input"): dict,
+    }
+)
+@callback
+def ws_start_preview(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Show the state of a custom binary sensor while it is set up.
+
+    Like the template helper: the result of the template for the current
+    value of the variable, updated with every poll.
+    """
+    # pylint: disable-next=import-outside-toplevel
+    from .binary_sensor import render_is_on
+
+    flow = hass.config_entries.options.async_get(msg["flow_id"])
+    coordinator = hass.data[DOMAIN].get(flow["handler"])
+    user_input: dict[str, Any] = msg["user_input"]
+    tag = user_input.get(CONF_TAG) or flow["context"].get(PREVIEW_TAG)
+    if coordinator is None or not tag:
+        connection.send_result(msg["id"])
+        return
+    try:
+        value_template = Template(
+            user_input.get(CONF_VALUE_TEMPLATE) or DEFAULT_BINARY_SENSOR_TEMPLATE,
+            hass,
+        )
+        value_template.ensure_valid()
+    except TemplateError as err:
+        connection.send_error(msg["id"], "invalid_template", str(err))
+        return
+    var = f"c{coordinator.cybro.nad}.{tag}"
+    attributes: dict[str, Any] = {}
+    if device_class := user_input.get(CONF_DEVICE_CLASS):
+        attributes["device_class"] = device_class
+
+    @callback
+    def async_send_preview() -> None:
+        """Send the template result for the current value."""
+        res = coordinator.data.vars.get(var)
+        value = res.value if res is not None else None
+        name = user_input.get(CONF_NAME) or tag
+        preview: dict[str, Any] = {"domain": BINARY_SENSOR_DOMAIN}
+        try:
+            is_on = render_is_on(value, value_template)
+        except TemplateError as err:
+            preview["error"] = str(err)
+        else:
+            preview["state"] = {True: "on", False: "off"}.get(is_on, "unknown")
+            # the raw value next to the name, to see what the template got
+            preview["attributes"] = {
+                **attributes,
+                "friendly_name": f"{name} ({tag} = {value or '?'})",
+            }
+        connection.send_message(websocket_api.event_message(msg["id"], preview))
+
+    # poll the variable while the preview is shown
+    coordinator.add_vars({var: 0})
+    remove_listener = coordinator.async_add_listener(async_send_preview)
+
+    @callback
+    def async_unsubscribe() -> None:
+        remove_listener()
+        coordinator.remove_vars([var])
+
+    connection.subscriptions[msg["id"]] = async_unsubscribe
+    connection.send_result(msg["id"])
+    async_send_preview()
+    hass.async_create_task(coordinator.async_request_refresh())
 
 
 class HiqFlowHandler(ConfigFlow, domain=DOMAIN):
@@ -713,7 +898,7 @@ class HiqFlowHandler(ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> SchemaOptionsFlowHandler:
         """Return the options flow (custom entities)."""
-        return SchemaOptionsFlowHandler(config_entry, OPTIONS_FLOW)
+        return HiqOptionsFlowHandler(config_entry, OPTIONS_FLOW)
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None

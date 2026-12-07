@@ -2,15 +2,23 @@
 
 from __future__ import annotations
 
+import contextlib
+import json
 from dataclasses import dataclass
 from re import search
 from re import sub
 
+from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.components.binary_sensor import BinarySensorEntityDescription
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_DEVICE_CLASS
+from homeassistant.const import CONF_NAME
+from homeassistant.const import CONF_UNIQUE_ID
+from homeassistant.const import CONF_VALUE_TEMPLATE
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import TemplateError
 from homeassistant.helpers import template
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
@@ -18,21 +26,42 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.template import Template
 
 from .const import AREA_SYSTEM
+from .const import DEFAULT_BINARY_SENSOR_TEMPLATE
 from .const import ATTR_DESCRIPTION
 from .const import ATTR_VARIABLE
+from .const import CONF_TAG
 from .const import DEVICE_DESCRIPTION
 from .const import DEVICE_HW_VERSION
 from .const import DEVICE_SW_VERSION
 from .const import DOMAIN
 from .const import MANUFACTURER
+from .const import LOGGER
 from .const import MANUFACTURER_URL
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
 from .models import HiqEntity
 from .models import controller_identifier
+from .models import custom_device_info
 from .models import thermostat_device_info
 
 TEMPLATE_INVERTED = "{{value | string() == '0'}}"
+
+
+def render_is_on(value: str | None, value_template: Template) -> bool | None:
+    """Return the state of a custom binary sensor, None if the value is unknown.
+
+    The template gets the raw value as value (a string) and value_json; it
+    raises TemplateError if it fails, eg: int on a text.
+    """
+    if value in (None, "", "?"):
+        return None
+    variables = {"value": value}
+    with contextlib.suppress(ValueError):
+        variables["value_json"] = json.loads(value)
+    return template.result_as_boolean(
+        value_template.async_render(variables, parse_result=False)
+    )
+
 
 # controller indicators: tag after cNAD. -> (translation key, device class)
 SYSTEM_INDICATORS = {
@@ -62,6 +91,42 @@ async def async_setup_entry(
     )
     if th_tags is not None:
         async_add_entities(th_tags)
+
+    async_add_entities(add_custom_binary_sensors(coordinator, entry, hass))
+
+
+def add_custom_binary_sensors(
+    coordinator: HiqDataUpdateCoordinator, entry: ConfigEntry, hass: HomeAssistant
+) -> list[HiqBinarySensor]:
+    """Return the user defined binary sensors of the config entry options."""
+    var_prefix = f"c{coordinator.cybro.nad}."
+    dev_info = custom_device_info(coordinator)
+    res: list[HiqBinarySensor] = []
+    for binary_sensor in entry.options.get(BINARY_SENSOR_DOMAIN, []):
+        device_class = binary_sensor.get(CONF_DEVICE_CLASS)
+        res.append(
+            HiqBinarySensor(
+                coordinator=coordinator,
+                # no translation key, the name is user defined
+                entity_description=BinarySensorEntityDescription(
+                    key=f"{var_prefix}{binary_sensor[CONF_TAG]}",
+                    name=binary_sensor[CONF_NAME],
+                    has_entity_name=True,
+                    device_class=BinarySensorDeviceClass(device_class)
+                    if device_class
+                    else None,
+                ),
+                unique_id=binary_sensor[CONF_UNIQUE_ID],
+                dev_info=dev_info,
+                is_on_template=Template(
+                    binary_sensor.get(
+                        CONF_VALUE_TEMPLATE, DEFAULT_BINARY_SENSOR_TEMPLATE
+                    ),
+                    hass,
+                ),
+            )
+        )
+    return res
 
 
 @dataclass
@@ -218,42 +283,57 @@ class HiqBinarySensor(HiqEntity, BinarySensorEntity):
     def __init__(
         self,
         coordinator: HiqDataUpdateCoordinator,
-        entity_description: HiqBinarySensorEntityDescription | None = None,
+        entity_description: BinarySensorEntityDescription | None = None,
         unique_id: str | None = None,
         dev_info: DeviceInfo | None = None,
         value_template: Template | None = None,
+        is_on_template: Template | None = None,
     ) -> None:
         """Pass coordinator to CoordinatorEntity."""
         super().__init__(coordinator=coordinator)
         self.entity_description = entity_description
-        self._attr_unique_id = unique_id or entity_description.key
+        self._var = entity_description.key
+        self._attr_unique_id = unique_id or self._var
         self._attr_device_info = dev_info
-        self.poll_var(self._attr_unique_id)
+        self.poll_var(self._var)
         self._value_template = value_template
+        # custom binary sensors: the template decides on / off
+        self._is_on_template = is_on_template
+        self._template_error: str | None = None
 
     @property
     def is_on(self) -> bool | None:
         """Return entity state."""
+        if self._is_on_template is not None:
+            res = self.coordinator.data.vars.get(self._var)
+            try:
+                is_on = render_is_on(
+                    res.value if res is not None else None, self._is_on_template
+                )
+            except TemplateError as err:
+                # once, not with every poll
+                if str(err) != self._template_error:
+                    LOGGER.warning("%s: %s", self.entity_id, err)
+                self._template_error = str(err)
+                return None
+            self._template_error = None
+            return is_on
 
         if self._value_template is not None:
             return template.result_as_boolean(
-                self.coordinator.get_template_value(
-                    self._attr_unique_id, self._value_template
-                )
+                self.coordinator.get_template_value(self._var, self._value_template)
             )
 
-        return template.result_as_boolean(
-            self.coordinator.get_value(self._attr_unique_id)
-        )
+        return template.result_as_boolean(self.coordinator.get_value(self._var))
 
     @property
     def extra_state_attributes(self):
         """Return the state attributes."""
         try:
-            desc = self.coordinator.data.vars[self._attr_unique_id].description
+            desc = self.coordinator.data.vars[self._var].description
         except KeyError:
             desc = "?"
         return {
             ATTR_DESCRIPTION: desc,
-            ATTR_VARIABLE: self._attr_unique_id,
+            ATTR_VARIABLE: self._var,
         }

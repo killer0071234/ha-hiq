@@ -6,6 +6,7 @@ import pytest
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import InvalidData
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -633,7 +634,12 @@ async def test_options_flow_add_entity_offers_number(
     """Test a number can be added like a sensor or a select."""
     result = await _options_menu(hass, init_integration, "add_entity")
 
-    assert result["menu_options"] == ["add_sensor", "add_select", "add_number"]
+    assert result["menu_options"] == [
+        "add_sensor",
+        "add_binary_sensor",
+        "add_select",
+        "add_number",
+    ]
 
 
 async def test_options_flow_add_number(
@@ -820,3 +826,376 @@ async def test_options_flow_remove_number(
 def test_number_decimals(value: float, decimals: int) -> None:
     """Test the display precision of scale and step, also in exponent form."""
     assert _decimals(value) == decimals
+
+
+async def _add_binary_sensor(
+    hass: HomeAssistant, entry: MockConfigEntry, user_input: dict
+) -> None:
+    result = await _add_entity_step(hass, entry, "binary_sensor")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await _reload_data(hass, entry)
+
+
+async def _set_value(
+    hass: HomeAssistant,
+    controller: FakeController,
+    entry: MockConfigEntry,
+    tag: str,
+    value: str,
+) -> None:
+    controller.values[f"c1000.{tag}"] = value
+    await hass.data[DOMAIN][entry.entry_id].async_refresh()
+    await hass.async_block_till_done()
+
+
+DEFAULT_TEMPLATE = "{{ value | float(0) != 0 }}"
+
+
+async def test_options_flow_add_binary_sensor(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test a custom binary sensor is on when its variable is not 0 by default."""
+    entry = init_integration
+    result = await _add_entity_step(hass, entry, "binary_sensor")
+    assert result["preview"] == DOMAIN
+    defaults = {
+        str(key): key.default()
+        for key in result["data_schema"].schema
+        if callable(key.default)
+    }
+    assert defaults == {"value_template": DEFAULT_TEMPLATE}
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "tag": "th00_outputsdf",
+            "name": "Window",
+            "device_class": "window",
+            **defaults,
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await _reload_data(hass, entry)
+
+    [binary_sensor] = entry.options["binary_sensor"]
+    assert binary_sensor == {
+        "tag": "th00_outputsdf",
+        "name": "Window",
+        "device_class": "window",
+        "value_template": DEFAULT_TEMPLATE,
+        "unique_id": binary_sensor["unique_id"],
+    }
+    [entity_id] = _custom_entities(hass, entry)
+    assert entity_id.startswith("binary_sensor.")
+    state = hass.states.get(entity_id)
+    assert state.state == "off"
+    assert state.name.endswith("Window")
+    assert state.attributes["device_class"] == "window"
+    assert state.attributes["variable"] == "c1000.th00_outputsdf"
+
+    for value, expected in (("2", "on"), ("-1", "on"), ("0.5", "on"), ("0", "off")):
+        await _set_value(hass, controller, entry, "th00_outputsdf", value)
+        assert hass.states.get(entity_id).state == expected, value
+
+
+@pytest.mark.parametrize(
+    ("value_template", "raw", "state"),
+    [
+        ("{{ value | float(0) == 0 }}", "0", "on"),
+        ("{{ value | float(0) == 0 }}", "3", "off"),
+        ("{{ value | int(0) > 100 }}", "101", "on"),
+        ("{{ value | int(0) > 100 }}", "100", "off"),
+        ("{{ value | int(0) != 1 }}", "2", "on"),
+        ("{{ value | int(0) != 1 }}", "1", "off"),
+        ("{{ value | int(0) | bitwise_and(4) > 0 }}", "6", "on"),
+        ("{{ value | int(0) | bitwise_and(4) > 0 }}", "3", "off"),
+        ("{{ value_json > 1.5 }}", "2.5", "on"),
+        ("{{ value == 'on' }}", "on", "on"),
+        ("{{ value | float(0) != 0 }}", "?", "unknown"),
+        # an error makes it unknown, not off
+        ("{{ value | int > 100 }}", "abc", "unknown"),
+    ],
+)
+async def test_binary_sensor_template(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+    value_template: str,
+    raw: str,
+    state: str,
+) -> None:
+    """Test the template decides the state for the raw value of the variable."""
+    entry = init_integration
+    await _add_binary_sensor(
+        hass, entry, {"tag": "th00_setpoint", "value_template": value_template}
+    )
+    [entity_id] = _custom_entities(hass, entry)
+
+    await _set_value(hass, controller, entry, "th00_setpoint", raw)
+
+    assert hass.states.get(entity_id).state == state
+
+
+async def test_binary_sensor_template_error_logged_once(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test a failing template is logged once, not with every poll."""
+    entry = init_integration
+    await _add_binary_sensor(
+        hass,
+        entry,
+        {"tag": "th00_setpoint", "value_template": "{{ value | int > 100 }}"},
+    )
+    caplog.clear()
+
+    for _ in range(3):
+        await _set_value(hass, controller, entry, "th00_setpoint", "abc")
+
+    warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warnings) == 1
+    assert "binary_sensor." in warnings[0].getMessage()
+
+
+@pytest.mark.parametrize("step", ["add", "edit"])
+async def test_options_flow_binary_sensor_invalid_template(
+    hass: HomeAssistant, init_integration: MockConfigEntry, step: str
+) -> None:
+    """Test a template that can't be parsed is refused by the form."""
+    entry = init_integration
+    if step == "add":
+        result = await _add_entity_step(hass, entry, "binary_sensor")
+        user_input = {"tag": "th00_outputsdf"}
+    else:
+        await _add_binary_sensor(hass, entry, {"tag": "th00_outputsdf"})
+        result = await _options_step(hass, entry, "select_edit_entity")
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"index": "binary_sensor:0"}
+        )
+        user_input = {}
+
+    with pytest.raises(InvalidData) as err:
+        await hass.config_entries.options.async_configure(
+            result["flow_id"], {**user_input, "value_template": "{{ value > }}"}
+        )
+
+    assert "value_template" in err.value.schema_errors
+
+
+async def test_options_flow_edit_binary_sensor(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Test editing a binary sensor keeps its entity, drops a cleared class."""
+    entry = init_integration
+    await _add_binary_sensor(
+        hass,
+        entry,
+        {"tag": "th00_outputsdf", "name": "Window", "device_class": "window"},
+    )
+    [entity_id] = _custom_entities(hass, entry)
+    unique_id = entry.options["binary_sensor"][0]["unique_id"]
+
+    result = await _options_step(hass, entry, "select_edit_entity")
+    assert result["data_schema"].schema["index"].container == {
+        "binary_sensor:0": "Window (Binary sensor)"
+    }
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"index": "binary_sensor:0"}
+    )
+    assert result["step_id"] == "edit_binary_sensor"
+    assert result["preview"] == DOMAIN
+    assert "tag" not in result["data_schema"].schema
+    assert _suggested_values(result)["device_class"] == "window"
+    assert _suggested_values(result)["value_template"] == DEFAULT_TEMPLATE
+
+    inverted = "{{ value | float(0) == 0 }}"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"name": "Alarm", "value_template": inverted}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await _reload_data(hass, entry)
+
+    assert entry.options["binary_sensor"] == [
+        {
+            "tag": "th00_outputsdf",
+            "name": "Alarm",
+            "value_template": inverted,
+            "unique_id": unique_id,
+        }
+    ]
+    assert _custom_entities(hass, entry) == [entity_id]
+    state = hass.states.get(entity_id)
+    assert state.state == "on"
+    assert "device_class" not in state.attributes
+
+
+async def test_options_flow_remove_binary_sensor(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Test a removed custom binary sensor is removed from states and registry."""
+    entry = init_integration
+    await _add_binary_sensor(hass, entry, {"tag": "th00_outputsdf"})
+    [entity_id] = _custom_entities(hass, entry)
+
+    await _remove_entities(hass, entry, "binary_sensor:0")
+
+    assert entry.options["binary_sensor"] == []
+    assert hass.states.get(entity_id) is None
+    assert er.async_get(hass).async_get(entity_id) is None
+
+
+async def _start_preview(hass_ws_client, flow_id: str, user_input: dict):
+    client = await hass_ws_client()
+    await client.send_json_auto_id(
+        {
+            "type": "hiq/start_preview",
+            "flow_id": flow_id,
+            "flow_type": "options_flow",
+            "user_input": user_input,
+        }
+    )
+    return client, await client.receive_json()
+
+
+async def test_binary_sensor_preview(
+    hass: HomeAssistant,
+    hass_ws_client,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test the preview shows the template result and follows the variable."""
+    entry = init_integration
+    result = await _add_entity_step(hass, entry, "binary_sensor")
+
+    client, msg = await _start_preview(
+        hass_ws_client,
+        result["flow_id"],
+        {
+            "tag": "th00_setpoint",
+            "name": "High",
+            "device_class": "heat",
+            "value_template": "{{ value | int(0) > 200 }}",
+        },
+    )
+    assert msg["success"]
+    assert (await client.receive_json())["event"] == {
+        "domain": "binary_sensor",
+        "state": "on",
+        "attributes": {
+            "device_class": "heat",
+            "friendly_name": "High (th00_setpoint = 220)",
+        },
+    }
+
+    await _set_value(hass, controller, entry, "th00_setpoint", "150")
+    # the refresh started by the preview may come first
+    for _ in range(3):
+        event = (await client.receive_json())["event"]
+        if event["state"] == "off":
+            break
+    assert event["attributes"]["friendly_name"] == "High (th00_setpoint = 150)"
+
+
+async def test_binary_sensor_preview_edit(
+    hass: HomeAssistant,
+    hass_ws_client,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test the preview of an edited binary sensor reads its variable."""
+    entry = init_integration
+    await _add_binary_sensor(hass, entry, {"tag": "th00_setpoint", "name": "Set"})
+    result = await _options_step(hass, entry, "select_edit_entity")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"index": "binary_sensor:0"}
+    )
+
+    client, msg = await _start_preview(
+        hass_ws_client,
+        result["flow_id"],
+        {"name": "Set", "value_template": "{{ value | int(0) == 220 }}"},
+    )
+
+    assert msg["success"]
+    event = (await client.receive_json())["event"]
+    assert event["state"] == "on"
+    assert event["attributes"]["friendly_name"] == "Set (th00_setpoint = 220)"
+
+
+@pytest.mark.parametrize(
+    ("value_template", "error"),
+    [("{{ value > }}", None), ("{{ value | int > 100 }}", "render")],
+)
+async def test_binary_sensor_preview_template_error(
+    hass: HomeAssistant,
+    hass_ws_client,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+    value_template: str,
+    error: str | None,
+) -> None:
+    """Test the preview shows a template error, like the template helper."""
+    entry = init_integration
+    await _set_value(hass, controller, entry, "th00_setpoint", "abc")
+    result = await _add_entity_step(hass, entry, "binary_sensor")
+
+    client, msg = await _start_preview(
+        hass_ws_client,
+        result["flow_id"],
+        {"tag": "th00_setpoint", "value_template": value_template},
+    )
+
+    if error is None:
+        # can't be parsed: the subscription fails with the message
+        assert not msg["success"]
+        assert msg["error"]["code"] == "invalid_template"
+        return
+    assert msg["success"]
+    event = (await client.receive_json())["event"]
+    assert "error" in event
+    assert "state" not in event
+
+
+async def test_binary_sensor_preview_no_variable(
+    hass: HomeAssistant, hass_ws_client, init_integration: MockConfigEntry
+) -> None:
+    """Test the preview waits until a variable is chosen."""
+    result = await _add_entity_step(hass, init_integration, "binary_sensor")
+
+    _, msg = await _start_preview(hass_ws_client, result["flow_id"], {})
+
+    assert msg["success"]
+
+
+async def test_binary_sensor_preview_stops_polling(
+    hass: HomeAssistant,
+    hass_ws_client,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test the variable of the preview is polled only while it is shown."""
+    entry = init_integration
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    result = await _add_entity_step(hass, entry, "binary_sensor")
+    var = "c1000.th00_max_time"
+    users = coordinator._var_users.get(var, 0)
+
+    client, msg = await _start_preview(
+        hass_ws_client, result["flow_id"], {"tag": "th00_max_time"}
+    )
+    assert msg["success"]
+    assert coordinator._var_users[var] == users + 1
+
+    await client.send_json_auto_id(
+        {"type": "unsubscribe_events", "subscription": msg["id"]}
+    )
+    await client.receive_json()
+    while (msg := await client.receive_json())["type"] == "event":
+        pass
+    await hass.async_block_till_done()
+    assert coordinator._var_users.get(var, 0) == users

@@ -165,6 +165,9 @@ The weather station has no condition (sunny, rainy, ...).
 
 ## binary_sensor
 
+Custom binary sensors from any controller variable can be added too, see
+[Custom entities](../README.md#custom-entities).
+
 ### Device `cXXXX diagnostic`
 
 | Name                                 | Controller var             | Enabled by default |
@@ -426,7 +429,7 @@ One button for every defined scene.
 | `cXXXX scenes`          | Scenes and their store buttons                                      |
 | `Inputs cXXXX.mmYY`     | Button events of the inputs of an LC / LD unit                      |
 | `cXXXX weather`         | Weather station                                                     |
-| `cXXXX custom`          | Custom sensors, selects and numbers                                 |
+| `cXXXX custom`          | Custom sensors, binary sensors, selects and numbers                 |
 | light / blind           | One per LC / LD / BC output, with its parameters                    |
 
 Newer controllers report the card id and firmware of every IEX expansion unit
