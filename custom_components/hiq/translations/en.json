@@ -112,7 +112,8 @@
       "number_min_max": "The minimum must be smaller than the maximum.",
       "number_step": "The step must be greater than 0.",
       "number_scale": "The scale factor must be greater than 0.",
-      "number_step_scale": "The step must be a whole multiple of the scale factor, e.g. step 0.5 with scale 0.1."
+      "number_step_scale": "The step must be a whole multiple of the scale factor, e.g. step 0.5 with scale 0.1.",
+      "number_range_scale": "Minimum and maximum must be whole multiples of the scale factor, e.g. 0.5 with scale 0.1."
     },
     "abort": {
       "already_configured": "This HIQ controller is already configured.",
@@ -244,8 +245,8 @@
         "data_description": {
           "name": "Name of the number in Home Assistant.",
           "tag": "Variable to read and write, e.g. th00_setpoint. The variable holds whole numbers. The list shows all variables of this controller.",
-          "min": "Smallest value that can be set, in the shown unit.",
-          "max": "Largest value that can be set, in the shown unit.",
+          "min": "Smallest value that can be set, in the shown unit. Must be a whole multiple of the scale factor.",
+          "max": "Largest value that can be set, in the shown unit. Must be a whole multiple of the scale factor.",
           "step": "Step size of the value, in the shown unit. Must be a whole multiple of the scale factor.",
           "scale": "Shown value = variable × scale factor. E.g. 0.1 shows 215 as 21.5 and writes 21.5 as 215. 1 shows the variable as it is.",
           "device_class": "Type of the number. Sets the icon and the units that fit.",
@@ -268,8 +269,8 @@
         },
         "data_description": {
           "name": "Name of the number in Home Assistant.",
-          "min": "Smallest value that can be set, in the shown unit.",
-          "max": "Largest value that can be set, in the shown unit.",
+          "min": "Smallest value that can be set, in the shown unit. Must be a whole multiple of the scale factor.",
+          "max": "Largest value that can be set, in the shown unit. Must be a whole multiple of the scale factor.",
           "step": "Step size of the value, in the shown unit. Must be a whole multiple of the scale factor.",
           "scale": "Shown value = variable × scale factor. E.g. 0.1 shows 215 as 21.5 and writes 21.5 as 215. 1 shows the variable as it is.",
           "device_class": "Type of the number. Sets the icon and the units that fit.",
@@ -286,7 +287,8 @@
       "number_min_max": "The minimum must be smaller than the maximum.",
       "number_step": "The step must be greater than 0.",
       "number_scale": "The scale factor must be greater than 0.",
-      "number_step_scale": "The step must be a whole multiple of the scale factor, e.g. step 0.5 with scale 0.1."
+      "number_step_scale": "The step must be a whole multiple of the scale factor, e.g. step 0.5 with scale 0.1.",
+      "number_range_scale": "Minimum and maximum must be whole multiples of the scale factor, e.g. 0.5 with scale 0.1."
     }
   },
   "selector": {

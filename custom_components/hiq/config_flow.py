@@ -555,8 +555,8 @@ async def validate_select_edit(
 def _check_number(user_input: dict[str, Any]) -> None:
     """Check range, step and scale of a custom number.
 
-    The variable holds whole numbers: a step must be a whole multiple of the
-    scale, so every value can be written.
+    The variable holds whole numbers: minimum, maximum and step must be whole
+    multiples of the scale, so every value of the range can be written.
     """
     if user_input[CONF_MIN] >= user_input[CONF_MAX]:
         raise SchemaFlowError("number_min_max")
@@ -564,9 +564,15 @@ def _check_number(user_input: dict[str, Any]) -> None:
         raise SchemaFlowError("number_step")
     if user_input[CONF_SCALE] <= 0:
         raise SchemaFlowError("number_scale")
-    ratio = user_input[CONF_STEP] / user_input[CONF_SCALE]
-    if abs(ratio - round(ratio)) > 1e-6:
+    scale = user_input[CONF_SCALE]
+
+    def is_multiple(value: float) -> bool:
+        return abs(value / scale - round(value / scale)) <= 1e-6
+
+    if not is_multiple(user_input[CONF_STEP]):
         raise SchemaFlowError("number_step_scale")
+    if not (is_multiple(user_input[CONF_MIN]) and is_multiple(user_input[CONF_MAX])):
+        raise SchemaFlowError("number_range_scale")
 
 
 async def validate_number_setup(

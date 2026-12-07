@@ -202,8 +202,8 @@ On the HIQ-Home integration, click **Configure → Add custom entity**, then:
   slider) are optional. The number shows `variable × scale` and writes
   `value ÷ scale`, e.g. with scale `0.1` the variable `cXXXX.th00_setpoint`
   = `215` shows 21.5 °C, and 22 °C writes `220`. Minimum, maximum and step are
-  in the shown unit; the step must be a whole multiple of the scale (0.5 with
-  scale 0.1, not 0.25). Defaults: 0 to 100 in steps of 1, scale 1, input box.
+  in the shown unit and must be whole multiples of the scale (0.5 with
+  scale 0.1, not 0.25 or 0.05). Defaults: 0 to 100 in steps of 1, scale 1, input box.
 
 Custom entities belong to the `cXXXX custom` device and are enabled by default.
 Change them with **Configure custom entity** (the variable is fixed) and delete

@@ -12,6 +12,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.hiq.const import DOCS_URL
 from custom_components.hiq.const import DOMAIN
+from custom_components.hiq.number import _decimals
 
 from .const import HOST, NAD, OPTIONS, TITLE, UNIQUE_ID, USER_INPUT
 from .fake_controller import FakeController
@@ -714,6 +715,8 @@ async def test_options_flow_add_number_defaults(
         ({"scale": 0}, "number_scale"),
         ({"scale": -0.1}, "number_scale"),
         ({"step": 0.25}, "number_step_scale"),
+        ({"min": 5.05}, "number_range_scale"),
+        ({"max": 29.95}, "number_range_scale"),
     ],
 )
 async def test_options_flow_add_number_invalid(
@@ -808,3 +811,12 @@ async def test_options_flow_remove_number(
     assert entry.options["number"] == []
     assert hass.states.get(entity_id) is None
     assert er.async_get(hass).async_get(entity_id) is None
+
+
+@pytest.mark.parametrize(
+    ("value", "decimals"),
+    [(1, 0), (100.0, 0), (0.1, 1), (0.5, 1), (0.05, 2), (0.000001, 6), (1e-08, 8)],
+)
+def test_number_decimals(value: float, decimals: int) -> None:
+    """Test the display precision of scale and step, also in exponent form."""
+    assert _decimals(value) == decimals

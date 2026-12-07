@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from decimal import Decimal
 from datetime import datetime
 from functools import partial
 from re import search
@@ -76,8 +77,9 @@ async def async_setup_entry(
 
 
 def _decimals(value: float) -> int:
-    """Return the decimals of a number, eg: 2 for 0.05."""
-    return len(f"{value:g}".partition(".")[2])
+    """Return the decimals of a number, eg: 2 for 0.05 and 6 for 1e-06."""
+    exponent = Decimal(str(value)).normalize().as_tuple().exponent
+    return max(0, -exponent) if isinstance(exponent, int) else 0
 
 
 def add_custom_numbers(

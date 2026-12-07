@@ -112,7 +112,8 @@
       "number_min_max": "Das Minimum muss kleiner als das Maximum sein.",
       "number_step": "Die Schrittweite muss größer als 0 sein.",
       "number_scale": "Der Skalierungsfaktor muss größer als 0 sein.",
-      "number_step_scale": "Die Schrittweite muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein, z. B. Schrittweite 0,5 mit Faktor 0,1."
+      "number_step_scale": "Die Schrittweite muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein, z. B. Schrittweite 0,5 mit Faktor 0,1.",
+      "number_range_scale": "Minimum und Maximum müssen ganzzahlige Vielfache des Skalierungsfaktors sein, z. B. 0,5 mit Faktor 0,1."
     },
     "abort": {
       "already_configured": "Diese HIQ Steuerung ist bereits eingerichtet.",
@@ -244,8 +245,8 @@
         "data_description": {
           "name": "Name der Zahl in Home Assistant.",
           "tag": "Variable, die gelesen und geschrieben wird, z. B. th00_setpoint. Die Variable enthält ganze Zahlen. Die Liste zeigt alle Variablen dieser Steuerung.",
-          "min": "Kleinster Wert, der gesetzt werden kann, in der angezeigten Einheit.",
-          "max": "Größter Wert, der gesetzt werden kann, in der angezeigten Einheit.",
+          "min": "Kleinster Wert, der gesetzt werden kann, in der angezeigten Einheit. Muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein.",
+          "max": "Größter Wert, der gesetzt werden kann, in der angezeigten Einheit. Muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein.",
           "step": "Schrittweite des Werts in der angezeigten Einheit. Muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein.",
           "scale": "Angezeigter Wert = Variable × Skalierungsfaktor. Z. B. zeigt 0,1 den Wert 215 als 21,5 und schreibt 21,5 als 215. 1 zeigt die Variable unverändert.",
           "device_class": "Art der Zahl. Legt das Symbol und die passenden Einheiten fest.",
@@ -268,8 +269,8 @@
         },
         "data_description": {
           "name": "Name der Zahl in Home Assistant.",
-          "min": "Kleinster Wert, der gesetzt werden kann, in der angezeigten Einheit.",
-          "max": "Größter Wert, der gesetzt werden kann, in der angezeigten Einheit.",
+          "min": "Kleinster Wert, der gesetzt werden kann, in der angezeigten Einheit. Muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein.",
+          "max": "Größter Wert, der gesetzt werden kann, in der angezeigten Einheit. Muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein.",
           "step": "Schrittweite des Werts in der angezeigten Einheit. Muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein.",
           "scale": "Angezeigter Wert = Variable × Skalierungsfaktor. Z. B. zeigt 0,1 den Wert 215 als 21,5 und schreibt 21,5 als 215. 1 zeigt die Variable unverändert.",
           "device_class": "Art der Zahl. Legt das Symbol und die passenden Einheiten fest.",
@@ -286,7 +287,8 @@
       "number_min_max": "Das Minimum muss kleiner als das Maximum sein.",
       "number_step": "Die Schrittweite muss größer als 0 sein.",
       "number_scale": "Der Skalierungsfaktor muss größer als 0 sein.",
-      "number_step_scale": "Die Schrittweite muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein, z. B. Schrittweite 0,5 mit Faktor 0,1."
+      "number_step_scale": "Die Schrittweite muss ein ganzzahliges Vielfaches des Skalierungsfaktors sein, z. B. Schrittweite 0,5 mit Faktor 0,1.",
+      "number_range_scale": "Minimum und Maximum müssen ganzzahlige Vielfache des Skalierungsfaktors sein, z. B. 0,5 mit Faktor 0,1."
     }
   },
   "entity": {
