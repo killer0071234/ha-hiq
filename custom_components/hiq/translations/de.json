@@ -253,7 +253,7 @@
         },
         "data_description": {
           "name": "Name der Zahl in Home Assistant.",
-          "tag": "Variable, die gelesen und geschrieben wird, z. B. th00_setpoint. Die Variable enthält ganze Zahlen. Die Liste zeigt alle Variablen dieser Steuerung.",
+          "tag": "Variable, die gelesen und geschrieben wird, z. B. th00_setpoint. Die Variable enthält Ganzzahlen (int, long) oder Gleitkommazahlen (real). Die Liste zeigt alle Variablen dieser Steuerung.",
           "array_index": "Nur für ein Array, in der Liste mit seinem Bereich angezeigt, z. B. scene_status[0..31]: das zu verwendende Element, z. B. 3 für scene_status[3]. Bei anderen Variablen leer lassen.",
           "min": "Kleinster Wert, der gesetzt werden kann, in der angezeigten Einheit. Bei einer Ganzzahl-Variable ein ganzzahliges Vielfaches des Skalierungsfaktors, eine Real-Variable nimmt jeden Wert.",
           "max": "Größter Wert, der gesetzt werden kann, in der angezeigten Einheit. Bei einer Ganzzahl-Variable ein ganzzahliges Vielfaches des Skalierungsfaktors, eine Real-Variable nimmt jeden Wert.",

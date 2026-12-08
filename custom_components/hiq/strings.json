@@ -253,7 +253,7 @@
         },
         "data_description": {
           "name": "Name of the number in Home Assistant.",
-          "tag": "Variable to read and write, e.g. th00_setpoint. The variable holds whole numbers. The list shows all variables of this controller.",
+          "tag": "Variable to read and write, e.g. th00_setpoint. The variable holds integer (int, long) or real numbers. The list shows all variables of this controller.",
           "array_index": "Only for an array, shown in the list with its range, e.g. scene_status[0..31]: the element to use, e.g. 3 for scene_status[3]. Leave it empty for other variables.",
           "min": "Smallest value that can be set, in the shown unit. For an integer variable a whole multiple of the scale factor, a real variable takes any value.",
           "max": "Largest value that can be set, in the shown unit. For an integer variable a whole multiple of the scale factor, a real variable takes any value.",
