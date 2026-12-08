@@ -231,6 +231,25 @@ Custom entities belong to the `cXXXX custom` device and are enabled by default.
 Change them with **Configure custom entity** (the variable is fixed) and delete
 them with **Remove custom entities**.
 
+## Presence
+
+Home Assistant can send the smartphone presence signal for you, like the HIQ
+app does on the home Wi-Fi. In the entry's **Configure** menu choose
+**Presence**, then pick one or more **persons** and the **zones** that count as
+home (default: Home).
+
+- While at least one of the persons is in one of the zones, the signal
+  (`cXXXX.smartphone_presence_signal`) is written with every refresh of the
+  controller, and at once when someone comes home.
+- When everybody left, nothing more is written: the controller turns presence
+  off after its timeout (`presence_timeout`, default 300 s), as with the app.
+- The controller only uses the signal when `presence_phone_enable` is on. If it
+  is off, a repair in **Settings > System > Repairs** turns it on.
+- Leave the persons empty to stop sending the signal.
+
+The location comes from the persons' trackers, e.g. the Home Assistant
+Companion app.
+
 ## Actions
 
 Forward smartphone events to the controller, or write any variable. Target a
