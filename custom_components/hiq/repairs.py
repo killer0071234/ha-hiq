@@ -1,8 +1,9 @@
-"""Repair of the A-bus port used by an app (CybroScgiServer, Cybro Edge Toolkit)."""
+"""Repairs: the A-bus port used by an app, the presence signal turned off."""
 
 from __future__ import annotations
 
 import voluptuous as vol
+from cybro import CybroError
 from aiohasupervisor import SupervisorError
 from aiohasupervisor.models import AddonBoot
 from aiohasupervisor.models import AddonsOptions
@@ -20,7 +21,9 @@ from .const import CONNECTION_DIRECT
 from .const import CONNECTION_SCGI
 from .const import DOMAIN
 from .const import ISSUE_PORT_IN_USE
+from .const import ISSUE_PRESENCE_PHONE_DISABLED
 from .const import LOGGER
+from .const import PRESENCE_PHONE_ENABLE_TAG
 
 
 def _supervisor(hass: HomeAssistant):
@@ -179,10 +182,54 @@ class StopAppsFlow(RepairsFlow):
         return self.async_create_entry(data={})
 
 
+class EnablePresenceFlow(RepairsFlow):
+    """Turn on the smartphone presence signal in the controller."""
+
+    def __init__(self, entry_id: str) -> None:
+        """Initialize with the config entry of the controller."""
+        self._entry_id = entry_id
+
+    async def async_step_init(
+        self, user_input: dict[str, str] | None = None
+    ) -> RepairsFlowResult:
+        """Start with the confirmation."""
+        return await self.async_step_confirm()
+
+    async def async_step_confirm(
+        self, user_input: dict[str, str] | None = None
+    ) -> RepairsFlowResult:
+        """Write presence_phone_enable once confirmed."""
+        coordinator = self.hass.data.get(DOMAIN, {}).get(self._entry_id)
+        if coordinator is None:
+            return self.async_abort(reason="not_loaded")
+        if user_input is None:
+            return self.async_show_form(
+                step_id="confirm",
+                data_schema=vol.Schema({}),
+                description_placeholders={"controller": coordinator.unique_id},
+            )
+        try:
+            await coordinator.cybro.write_var(
+                f"{coordinator.unique_id}.{PRESENCE_PHONE_ENABLE_TAG}", "1"
+            )
+        except CybroError as err:
+            LOGGER.error("Can't turn on the presence signal: %s", err)
+            return self.async_abort(reason="write_failed")
+        # the next poll deletes the issue, unless the value didn't change
+        await coordinator.async_refresh()
+        if ir.async_get(self.hass).async_get_issue(
+            DOMAIN, coordinator.presence_issue_id
+        ):
+            return self.async_abort(reason="still_disabled")
+        return self.async_create_entry(data={})
+
+
 async def async_create_fix_flow(
     hass: HomeAssistant,
     issue_id: str,
     data: dict[str, str | int | float | None] | None,
 ) -> RepairsFlow:
     """Create the flow that fixes an issue."""
+    if issue_id.startswith(ISSUE_PRESENCE_PHONE_DISABLED):
+        return EnablePresenceFlow(str(data["entry_id"]))
     return StopAppsFlow(str(data["slugs"]).split(","))

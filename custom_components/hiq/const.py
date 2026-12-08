@@ -159,6 +159,17 @@ CONNECTION_DIRECT = "direct"
 
 # repair issue: the A-bus port is used by another program
 ISSUE_PORT_IN_USE = "port_in_use"
+# repair issue: presence is set up, the controller ignores the smartphone signal
+ISSUE_PRESENCE_PHONE_DISABLED = "presence_phone_disabled"
+
+# presence: while one of the persons is in one of the zones, the smartphone
+# presence signal is written with every refresh (the controller turns presence
+# off presence_timeout seconds after the last signal)
+CONF_PRESENCE_PERSONS = "presence_persons"
+CONF_PRESENCE_ZONES = "presence_zones"
+DEFAULT_PRESENCE_ZONES = ["zone.home"]
+PRESENCE_SIGNAL_TAG = "smartphone_presence_signal"
+PRESENCE_PHONE_ENABLE_TAG = "presence_phone_enable"
 
 DEFAULT_HOST = "85493909-cybroscgiserver"
 DEFAULT_PORT = 4000

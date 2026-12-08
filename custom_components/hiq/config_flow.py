@@ -61,6 +61,8 @@ from homeassistant.helpers.schema_config_entry_flow import SchemaFlowError
 from homeassistant.helpers.schema_config_entry_flow import SchemaFlowFormStep
 from homeassistant.helpers.schema_config_entry_flow import SchemaFlowMenuStep
 from homeassistant.helpers.schema_config_entry_flow import SchemaOptionsFlowHandler
+from homeassistant.helpers.selector import EntitySelector
+from homeassistant.helpers.selector import EntitySelectorConfig
 from homeassistant.helpers.selector import NumberSelector
 from homeassistant.helpers.selector import NumberSelectorConfig
 from homeassistant.helpers.selector import NumberSelectorMode
@@ -87,7 +89,10 @@ from .const import CONNECTION_SCGI
 from .const import DEFAULT_HOST
 from .const import DEFAULT_PORT
 from .const import DOCS_URL
+from .const import CONF_PRESENCE_PERSONS
+from .const import CONF_PRESENCE_ZONES
 from .const import DEFAULT_BINARY_SENSOR_TEMPLATE
+from .const import DEFAULT_PRESENCE_ZONES
 from .const import DOMAIN
 from .const import LOGGER
 from .coordinator import alc_variables
@@ -808,8 +813,37 @@ async def validate_remove_entity(
     return {}
 
 
+# presence: no person turns the signal off
+DATA_SCHEMA_PRESENCE = vol.Schema(
+    {
+        vol.Optional(CONF_PRESENCE_PERSONS): EntitySelector(
+            EntitySelectorConfig(domain="person", multiple=True)
+        ),
+        vol.Required(
+            CONF_PRESENCE_ZONES, default=DEFAULT_PRESENCE_ZONES
+        ): EntitySelector(EntitySelectorConfig(domain="zone", multiple=True)),
+    }
+)
+
+
+async def validate_presence(
+    handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
+) -> dict[str, Any]:
+    """Check a zone is chosen, an empty person list turns presence off."""
+    if not user_input.get(CONF_PRESENCE_ZONES):
+        raise SchemaFlowError("presence_no_zone")
+    if not user_input.get(CONF_PRESENCE_PERSONS):
+        user_input.pop(CONF_PRESENCE_PERSONS, None)
+    return user_input
+
+
 OPTIONS_FLOW = {
-    "init": SchemaFlowMenuStep(["add_entity", "select_edit_entity", "remove_entity"]),
+    "init": SchemaFlowMenuStep(
+        ["add_entity", "select_edit_entity", "remove_entity", "presence"]
+    ),
+    "presence": SchemaFlowFormStep(
+        DATA_SCHEMA_PRESENCE, validate_user_input=validate_presence
+    ),
     "add_entity": SchemaFlowMenuStep(
         [f"add_{platform}" for platform in CUSTOM_PLATFORMS]
     ),

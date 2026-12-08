@@ -8,6 +8,7 @@ from re import search
 import homeassistant.helpers.config_validation as cv
 import homeassistant.helpers.device_registry as dr
 import homeassistant.helpers.entity_registry as er
+import homeassistant.helpers.issue_registry as ir
 import voluptuous as vol
 from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
@@ -291,6 +292,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # button events and faster states of a directly connected controller
     coordinator.async_setup_socket()
+    # the presence signal of the persons set up in the options
+    if unsub_presence := coordinator.async_setup_presence():
+        entry.async_on_unload(unsub_presence)
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
 
@@ -316,6 +320,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN].pop(entry.entry_id)
         if not hass.data[DOMAIN]:
             del hass.data[DOMAIN]
+        # checked again when the entry is loaded
+        ir.async_delete_issue(hass, DOMAIN, coordinator.presence_issue_id)
 
     return unload_ok
 

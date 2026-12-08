@@ -19,22 +19,32 @@ from homeassistant.const import CONF_HOST
 from homeassistant.const import CONF_IP_ADDRESS
 from homeassistant.const import CONF_PASSWORD
 from homeassistant.const import CONF_PORT
+from homeassistant.core import Event
+from homeassistant.core import EventStateChangedData
 from homeassistant.core import HomeAssistant
 from homeassistant.core import callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.debounce import Debouncer
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.template import Template
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from .const import CONF_CONNECTION
+from .const import CONF_PRESENCE_PERSONS
+from .const import CONF_PRESENCE_ZONES
 from .const import CONNECTION_DIRECT
 from .const import DEFAULT_HOST
+from .const import DEFAULT_PRESENCE_ZONES
 from .const import DOMAIN
 from .const import HIQ_SOCKET
 from .const import INPUT_EVENT_LIMIT
 from .const import INPUT_EVENT_TYPES
+from .const import ISSUE_PRESENCE_PHONE_DISABLED
 from .const import LOGGER
+from .const import PRESENCE_PHONE_ENABLE_TAG
+from .const import PRESENCE_SIGNAL_TAG
 from .const import SCAN_INTERVAL
 from .const import SCAN_INTERVAL_ADDON
 from .const import SCAN_INTERVAL_DIRECT
@@ -120,6 +130,11 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         self._program_timestamp: str | None = None
         # a reload of the entry is scheduled (a new coordinator is made then)
         self._reload_scheduled = False
+        # presence: persons and the zones they are at home in
+        self._presence_persons: list[str] = options.get(CONF_PRESENCE_PERSONS, [])
+        self._presence_zones: list[str] = options.get(
+            CONF_PRESENCE_ZONES, DEFAULT_PRESENCE_ZONES
+        )
 
         # with the entry, async_shutdown runs when it is unloaded
         super().__init__(
@@ -132,6 +147,7 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
 
     async def _async_update_data(self) -> HiqDevice:
         """Fetch data from HIQ Controller."""
+        await self._async_write_presence_signal()
         try:
             device = await self.cybro.update(
                 full_update=not self.last_update_success, device_type=1
@@ -148,7 +164,84 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         if isinstance(self.cybro, CybroDirect):
             self._controller_ip = self.cybro.client.ip
         self._check_program(device)
+        self._check_presence_phone_enable(device)
         return device
+
+    @property
+    def presence_issue_id(self) -> str:
+        """Return the id of the repair issue of a disabled presence signal."""
+        return f"{ISSUE_PRESENCE_PHONE_DISABLED}_{self.config_entry.entry_id}"
+
+    def is_present(self) -> bool:
+        """Return True if one of the persons is in one of the zones."""
+        for zone in self._presence_zones:
+            if (state := self.hass.states.get(zone)) is None:
+                continue
+            in_zone = state.attributes.get("persons", [])
+            if any(person in in_zone for person in self._presence_persons):
+                return True
+        return False
+
+    @callback
+    def async_setup_presence(self) -> Callable[[], None] | None:
+        """Refresh at once when a person comes home, the refresh writes the signal.
+
+        Return the function to stop listening, None if presence isn't set up.
+        """
+        if not self._presence_persons:
+            return None
+
+        @callback
+        def zone_changed(event: Event[EventStateChangedData]) -> None:
+            if self.is_present():
+                self.hass.async_create_task(self.async_request_refresh())
+
+        return async_track_state_change_event(
+            self.hass, self._presence_zones, zone_changed
+        )
+
+    async def _async_write_presence_signal(self) -> None:
+        """Write the smartphone presence signal while someone is present.
+
+        Like the smartphone app: the controller reloads its presence timer with
+        every signal and turns presence off when no signal came in time.
+        """
+        if not self._presence_persons or self.data is None or not self.is_present():
+            return
+        try:
+            await self.cybro.write_var(f"{self.unique_id}.{PRESENCE_SIGNAL_TAG}", "1")
+        except CybroError as error:
+            # the update after it fails too, and reports the connection
+            LOGGER.debug("Presence signal to %s failed: %s", self.unique_id, error)
+
+    @callback
+    def _check_presence_phone_enable(self, device: HiqDevice) -> None:
+        """Raise a repair issue if the controller ignores the presence signal."""
+        issue_id = self.presence_issue_id
+        name = f"{self.unique_id}.{PRESENCE_PHONE_ENABLE_TAG}"
+        if not self._presence_persons or name not in device.plc_info.plc_vars:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        if name not in self._var_users:
+            # read with every poll from now on, the value comes with the next one
+            self._var_users[name] = 1
+            device.add_var(name)
+            return
+        var = device.vars.get(name)
+        value = var.value if var is not None else None
+        if value == "0":
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                data={"entry_id": self.config_entry.entry_id},
+                is_fixable=True,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_PRESENCE_PHONE_DISABLED,
+                translation_placeholders={"controller": self.unique_id},
+            )
+        elif value == "1":
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
     @callback
     def _check_program(self, device: HiqDevice) -> None:

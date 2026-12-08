@@ -229,6 +229,7 @@ async def test_options_flow_menu(
         "add_entity",
         "select_edit_entity",
         "remove_entity",
+        "presence",
     ]
 
 

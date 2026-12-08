@@ -116,7 +116,8 @@
       "number_range_scale": "Bei einer Ganzzahl-Variable müssen Minimum und Maximum ganzzahlige Vielfache des Skalierungsfaktors sein, z. B. 0,5 mit Faktor 0,1.",
       "array_index_missing": "Die Variable ist ein Array: gib den Array-Index des Elements ein.",
       "array_index_range": "Der Array-Index muss eine ganze Zahl im Bereich des Arrays sein, der in der Liste angezeigt wird.",
-      "array_index_not_array": "Die Variable ist kein Array: lass den Array-Index leer."
+      "array_index_not_array": "Die Variable ist kein Array: lass den Array-Index leer.",
+      "presence_no_zone": "Wähle mindestens eine Zone."
     },
     "abort": {
       "already_configured": "Diese HIQ Steuerung ist bereits eingerichtet.",
@@ -135,7 +136,8 @@
         "menu_options": {
           "add_entity": "Benutzerdefinierte Entität hinzufügen",
           "select_edit_entity": "Benutzerdefinierte Entität bearbeiten",
-          "remove_entity": "Benutzerdefinierte Entitäten löschen"
+          "remove_entity": "Benutzerdefinierte Entitäten löschen",
+          "presence": "Anwesenheit"
         }
       },
       "add_entity": {
@@ -319,6 +321,18 @@
           "value_template": "Der Rohwert der Variable ist value (Text). Standard: ein, wenn er nicht 0 ist. Beispiele: {{ value | float(0) == 0 }} invertiert, {{ value | int(0) > 100 }} über 100, {{ value | int(0) != 1 }} nicht 1, {{ value | int(0) | bitwise_and(4) > 0 }} Bit 2.",
           "device_class": "Art des Binärsensors. Legt das Symbol und die angezeigten Zustände fest, z. B. Offen / Geschlossen für ein Fenster."
         }
+      },
+      "presence": {
+        "title": "Anwesenheit",
+        "description": "Solange eine der Personen in einer der Zonen ist, sendet Home Assistant das Smartphone-Anwesenheitssignal bei jeder Aktualisierung an die Steuerung, wie es die HIQ-App tut. Die Steuerung schaltet die Anwesenheit aus, wenn während ihres Anwesenheits-Timeouts (presence_timeout, Standard 300 s) kein Signal kam. Ohne Personen wird nichts gesendet.",
+        "data": {
+          "presence_persons": "Personen",
+          "presence_zones": "Zonen"
+        },
+        "data_description": {
+          "presence_persons": "Personen, deren Standort die Anwesenheit einschaltet, z. B. aus der Home Assistant Companion App.",
+          "presence_zones": "Zonen, die als zu Hause gelten, z. B. Zuhause. Eine Person in einer davon ist anwesend."
+        }
       }
     },
     "error": {
@@ -333,7 +347,8 @@
       "number_range_scale": "Bei einer Ganzzahl-Variable müssen Minimum und Maximum ganzzahlige Vielfache des Skalierungsfaktors sein, z. B. 0,5 mit Faktor 0,1.",
       "array_index_missing": "Die Variable ist ein Array: gib den Array-Index des Elements ein.",
       "array_index_range": "Der Array-Index muss eine ganze Zahl im Bereich des Arrays sein, der in der Liste angezeigt wird.",
-      "array_index_not_array": "Die Variable ist kein Array: lass den Array-Index leer."
+      "array_index_not_array": "Die Variable ist kein Array: lass den Array-Index leer.",
+      "presence_no_zone": "Wähle mindestens eine Zone."
     }
   },
   "entity": {
@@ -730,6 +745,22 @@
         "abort": {
           "stop_failed": "Eine App konnte nicht beendet werden. Beende sie unter Einstellungen > Apps.",
           "still_in_use": "Die Apps sind beendet, aber ein anderes Programm verwendet den Port noch."
+        }
+      }
+    },
+    "presence_phone_disabled": {
+      "title": "Smartphone-Anwesenheit ist in {controller} ausgeschaltet",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Smartphone-Anwesenheit einschalten",
+            "description": "Für {controller} ist die Anwesenheit eingerichtet, aber die Steuerung ignoriert das Smartphone-Anwesenheitssignal: presence_phone_enable ist aus.\n\nAbsenden, um es in der Steuerung einzuschalten."
+          }
+        },
+        "abort": {
+          "not_loaded": "Die Steuerung ist nicht geladen. Prüfe ihren Eintrag und versuche es erneut.",
+          "write_failed": "Die Steuerung ist nicht erreichbar. Versuche es später erneut.",
+          "still_disabled": "Der Wert wurde geschrieben, aber die Steuerung meldet ihn weiterhin aus. Prüfe die Anwesenheitseinstellungen des Programms."
         }
       }
     }

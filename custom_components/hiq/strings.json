@@ -116,7 +116,8 @@
       "number_range_scale": "For an integer variable minimum and maximum must be whole multiples of the scale factor, e.g. 0.5 with scale 0.1.",
       "array_index_missing": "The variable is an array: enter the array index of the element.",
       "array_index_range": "The array index must be a whole number within the range of the array shown in the list.",
-      "array_index_not_array": "The variable is not an array: leave the array index empty."
+      "array_index_not_array": "The variable is not an array: leave the array index empty.",
+      "presence_no_zone": "Choose at least one zone."
     },
     "abort": {
       "already_configured": "This HIQ controller is already configured.",
@@ -135,7 +136,8 @@
         "menu_options": {
           "add_entity": "Add custom entity",
           "select_edit_entity": "Edit custom entity",
-          "remove_entity": "Remove custom entities"
+          "remove_entity": "Remove custom entities",
+          "presence": "Presence"
         }
       },
       "add_entity": {
@@ -319,6 +321,18 @@
           "value_template": "The raw value of the variable is value (text). Default: on when it is not 0. Examples: {{ value | float(0) == 0 }} inverted, {{ value | int(0) > 100 }} above 100, {{ value | int(0) != 1 }} not 1, {{ value | int(0) | bitwise_and(4) > 0 }} bit 2.",
           "device_class": "Type of the binary sensor. Sets the icon and the shown states, e.g. Open / Closed for a window."
         }
+      },
+      "presence": {
+        "title": "Presence",
+        "description": "While one of the persons is in one of the zones, Home Assistant sends the smartphone presence signal to the controller with every refresh, like the HIQ app does. The controller turns presence off when no signal came for its presence timeout (presence_timeout, default 300 s). Leave the persons empty to stop sending.",
+        "data": {
+          "presence_persons": "Persons",
+          "presence_zones": "Zones"
+        },
+        "data_description": {
+          "presence_persons": "Persons whose location turns presence on, e.g. from the Home Assistant Companion app.",
+          "presence_zones": "Zones counting as at home, e.g. Home. A person in any of them is present."
+        }
       }
     },
     "error": {
@@ -333,7 +347,8 @@
       "number_range_scale": "For an integer variable minimum and maximum must be whole multiples of the scale factor, e.g. 0.5 with scale 0.1.",
       "array_index_missing": "The variable is an array: enter the array index of the element.",
       "array_index_range": "The array index must be a whole number within the range of the array shown in the list.",
-      "array_index_not_array": "The variable is not an array: leave the array index empty."
+      "array_index_not_array": "The variable is not an array: leave the array index empty.",
+      "presence_no_zone": "Choose at least one zone."
     }
   },
   "selector": {
@@ -842,6 +857,22 @@
         "abort": {
           "stop_failed": "An app could not be stopped. Stop it in Settings > Apps.",
           "still_in_use": "The apps are stopped, but another program still uses the port."
+        }
+      }
+    },
+    "presence_phone_disabled": {
+      "title": "Smartphone presence is turned off in {controller}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Turn on smartphone presence",
+            "description": "Presence is set up for {controller}, but the controller ignores the smartphone presence signal: presence_phone_enable is off.\n\nSubmit to turn it on in the controller."
+          }
+        },
+        "abort": {
+          "not_loaded": "The controller is not loaded. Check its entry, then try again.",
+          "write_failed": "The controller could not be reached. Try again later.",
+          "still_disabled": "The value was written, but the controller still reports it off. Check the program's presence settings."
         }
       }
     }
