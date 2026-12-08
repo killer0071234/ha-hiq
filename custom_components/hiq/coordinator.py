@@ -42,6 +42,26 @@ from .const import SOCKET_INPUT_EVENT
 from .const import SOCKET_REFRESH_DELAY
 
 
+def alc_variables(alc_file: str | None) -> dict[str, tuple[int, str]]:
+    """Return size and type (eg: int, long, real) of the variables, by name.
+
+    From the allocation file: Addr Id Array Offset Size Scope Type Name ...
+    """
+    variables: dict[str, tuple[int, str]] = {}
+    for line in (alc_file or "").splitlines():
+        fields = line.split()
+        if line.startswith(";") or len(fields) < 8 or not fields[2].isdigit():
+            continue
+        variables[fields[7]] = (int(fields[2]), fields[6].lower())
+    return variables
+
+
+def is_real_variable(alc_file: str | None, tag: str) -> bool:
+    """Return True if the variable (or array element) holds a real number."""
+    variable = alc_variables(alc_file).get(tag.split("[")[0])
+    return variable is not None and variable[1] == "real"
+
+
 class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
     """Class to manage fetching HIQ-Home device data (scgi server or direct)."""
 

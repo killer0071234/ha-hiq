@@ -41,6 +41,7 @@ from .const import CONF_TAG
 from .const import DOMAIN
 from .const import LOGGER
 from .coordinator import HiqDataUpdateCoordinator
+from .coordinator import is_real_variable
 from .light import is_general_error_ok
 from .models import HiqEntity
 from .models import custom_device_info
@@ -88,9 +89,11 @@ def add_custom_numbers(
     """Return the user defined numbers of the config entry options."""
     var_prefix = f"c{coordinator.cybro.nad}."
     dev_info = custom_device_info(coordinator)
+    alc_file = coordinator.data.plc_info.alc_file
     res: list[HiqNumberEntity] = []
     for number in entry.options.get(NUMBER_DOMAIN, []):
         scale, step = number[CONF_SCALE], number[CONF_STEP]
+        real = is_real_variable(alc_file, number[CONF_TAG])
         device_class = number.get(CONF_DEVICE_CLASS)
         res.append(
             HiqNumberEntity(
@@ -109,6 +112,7 @@ def add_custom_numbers(
                     else None,
                 ),
                 unique_id=number[CONF_UNIQUE_ID],
+                real=real,
                 mode=NumberMode(number[CONF_MODE]),
                 val_fact=scale,
                 display_precision=max(_decimals(scale), _decimals(step)),
@@ -337,6 +341,7 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
         var_write_req: str | None = None,
         write_tags: Callable[[int], dict[str, str]] | None = None,
         dev_info: DeviceInfo = None,
+        real: bool = False,
     ) -> None:
         """Initialize a HIQ-Home number entity."""
         super().__init__(coordinator=coordinator)
@@ -351,6 +356,8 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
 
         LOGGER.debug(self._attr_unique_id)
         self.poll_var(self._var, var_type)
+        # a real variable is written unrounded
+        self._real = real
         self._val_fact = val_fact
         self._attr_suggested_display_precision = display_precision
         # one raw unit, unless the description has its own step
@@ -380,7 +387,10 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
     async def async_set_native_value(self, value: float) -> None:
         """Set new number value."""
         # the controller stores scaled values as integer (e.g. 0.1 °C steps)
-        new_val = round(value / self._val_fact)
+        new_val: int | str = round(value / self._val_fact)
+        if self._real:
+            # a real variable takes the exact value, eg: 21.55 with scale 1
+            new_val = format(Decimal(str(value)) / Decimal(str(self._val_fact)), "f")
         if self._write_tags:
             tags = self._write_tags(new_val)
             LOGGER.debug("write value: %s -> %s", self._var, tags)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Mapping
 from http import HTTPStatus
 from xml.sax.saxutils import escape
 
@@ -133,20 +133,24 @@ HIQ_TAGS: dict[str, str] = {
 }
 
 
-def alc_file(names: Iterable[str]) -> str:
-    """Return an allocation file in the format the controller reports it."""
+def alc_file(tags: Mapping[str, str]) -> str:
+    """Return an allocation file in the format the controller reports it.
+
+    A variable with a decimal point in its value is a real, others are int.
+    """
     lines = [
         ";CPU CyBro-3 10000",
         ";Addr Id    Array Offset Size Scope  Type  Name                             Description",
     ]
     # array elements (eg: scene_status[3]) are a single entry of the array
-    sizes: dict[str, int] = {}
-    for name in names:
+    variables: dict[str, tuple[int, str]] = {}
+    for name, value in tags.items():
         array = name.split("[")[0]
-        sizes[array] = sizes.get(array, 0) + 1
+        size = variables.get(array, (0, ""))[0] + 1
+        variables[array] = (size, "real" if "." in value else "int")
     lines += [
-        f"0050  00000 {size:<5} 0      1    global int   {name:<32} Description of {name}"
-        for name, size in sizes.items()
+        f"0050  00000 {size:<5} 0      1    global {var_type:<5} {name:<32} Description of {name}"
+        for name, (size, var_type) in variables.items()
     ]
     return "\n".join(lines)
 

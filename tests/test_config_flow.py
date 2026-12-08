@@ -14,6 +14,8 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 
 from custom_components.hiq.const import DOCS_URL
 from custom_components.hiq.const import DOMAIN
+from custom_components.hiq.coordinator import alc_variables
+from custom_components.hiq.coordinator import is_real_variable
 from custom_components.hiq.number import _decimals
 
 from .const import HOST, NAD, OPTIONS, TITLE, UNIQUE_ID, USER_INPUT
@@ -824,6 +826,124 @@ async def test_options_flow_remove_number(
     assert entry.options["number"] == []
     assert hass.states.get(entity_id) is None
     assert er.async_get(hass).async_get(entity_id) is None
+
+
+# a real variable next to the HIQ variables, and a real array
+REAL_TAGS = {"flow_rate": "1.25", "gain[0]": "0.5", "gain[1]": "1.5"}
+FLOW_NUMBER = {
+    "tag": "flow_rate",
+    "min": 0.005,
+    "max": 9.995,
+    "step": 0.01,
+    "scale": 1,
+    "mode": "box",
+}
+
+
+class TestRealNumbers:
+    """Custom numbers on a real variable take steps finer than the scale."""
+
+    @pytest.fixture
+    def controller(self, aioclient_mock: AiohttpClientMocker) -> FakeController:
+        """Return a controller with real variables."""
+        fake = FakeController(HIQ_TAGS | REAL_TAGS)
+        fake.register(aioclient_mock)
+        return fake
+
+    @pytest.mark.parametrize(("scale", "written"), [(1, "2.37"), (0.1, "23.7")])
+    async def test_add_real_number(
+        self,
+        hass: HomeAssistant,
+        controller: FakeController,
+        init_integration: MockConfigEntry,
+        scale: float,
+        written: str,
+    ) -> None:
+        """Test a step and range finer than the scale, written unrounded."""
+        entry = init_integration
+        result = await _add_number(hass, entry, {**FLOW_NUMBER, "scale": scale})
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        await _reload_data(hass, entry)
+
+        [entity_id] = _custom_entities(hass, entry)
+        state = hass.states.get(entity_id)
+        assert state.attributes["step"] == 0.01
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": entity_id, "value": 2.37},
+            blocking=True,
+        )
+        assert controller.written("c1000.flow_rate") == [written]
+
+    async def test_add_real_array_element(
+        self,
+        hass: HomeAssistant,
+        controller: FakeController,
+        init_integration: MockConfigEntry,
+    ) -> None:
+        """Test an element of a real array is a real variable too."""
+        entry = init_integration
+        result = await _add_number(
+            hass, entry, {**FLOW_NUMBER, "tag": "gain", "array_index": 1}
+        )
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        await _reload_data(hass, entry)
+
+        [entity_id] = _custom_entities(hass, entry)
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": entity_id, "value": 0.75},
+            blocking=True,
+        )
+        assert controller.written("c1000.gain[1]") == ["0.75"]
+
+    async def test_edit_real_number(
+        self, hass: HomeAssistant, init_integration: MockConfigEntry
+    ) -> None:
+        """Test an edit of a real number keeps a step finer than the scale."""
+        entry = init_integration
+        await _add_number(hass, entry, FLOW_NUMBER)
+        await _reload_data(hass, entry)
+        result = await _options_step(hass, entry, "select_edit_entity")
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"index": "number:0"}
+        )
+        edited = {k: v for k, v in FLOW_NUMBER.items() if k != "tag"}
+
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {**edited, "step": 0.001}
+        )
+
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        assert entry.options["number"][0]["step"] == 0.001
+
+    async def test_int_number_still_checked(
+        self, hass: HomeAssistant, init_integration: MockConfigEntry
+    ) -> None:
+        """Test an integer variable still needs a step of whole scale units."""
+        result = await _add_number(
+            hass, init_integration, {**FLOW_NUMBER, "tag": "th00_max_time"}
+        )
+
+        assert result["errors"] == {"base": "number_step_scale"}
+
+
+def test_alc_variables() -> None:
+    """Test size and type of the allocation file, real arrays included."""
+    alc = (
+        ";Addr Id    Array Offset Size Scope  Type  Name   Description\n"
+        "0050  00000 1     0      2    global int   level  Level\n"
+        "0052  00001 4     0      4    global REAL  gain   Gains\n"
+        "garbage line"
+    )
+
+    assert alc_variables(alc) == {"level": (1, "int"), "gain": (4, "real")}
+    assert is_real_variable(alc, "gain[2]")
+    assert not is_real_variable(alc, "level")
+    assert not is_real_variable(alc, "unknown")
+    assert not is_real_variable(None, "gain")
 
 
 @pytest.mark.parametrize(

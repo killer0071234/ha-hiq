@@ -213,13 +213,15 @@ On the HIQ-Home integration, click **Configure → Add custom entity**, then:
   Choosing an option writes its value to the variable. The select shows the
   option of the current value (`unknown` if no option has it). Labels and values
   must be unique, negative values are allowed.
-- **Number**: pick an integer variable, a name, the range (minimum, maximum,
+- **Number**: pick an integer or real variable, a name, the range (minimum, maximum,
   step) and the scale factor; unit, device class and the display (input box or
   slider) are optional. The number shows `variable × scale` and writes
   `value ÷ scale`, e.g. with scale `0.1` the variable `cXXXX.th00_setpoint`
   = `215` shows 21.5 °C, and 22 °C writes `220`. Minimum, maximum and step are
-  in the shown unit and must be whole multiples of the scale (0.5 with
-  scale 0.1, not 0.25 or 0.05). Defaults: 0 to 100 in steps of 1, scale 1, input box.
+  in the shown unit. For an integer (`int`, `long`) variable they must be whole
+  multiples of the scale (0.5 with scale 0.1, not 0.25 or 0.05). A `real`
+  variable takes any value: step 0.01 with scale 1 writes e.g. `2.37`.
+  Defaults: 0 to 100 in steps of 1, scale 1, input box.
 
 An array variable is listed once with its range, e.g. `scene_status[0..31]`:
 enter the element in **Array index** (e.g. `3` for `scene_status[3]`). Leave the

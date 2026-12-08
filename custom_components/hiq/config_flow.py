@@ -90,6 +90,8 @@ from .const import DOCS_URL
 from .const import DEFAULT_BINARY_SENSOR_TEMPLATE
 from .const import DOMAIN
 from .const import LOGGER
+from .coordinator import alc_variables
+from .coordinator import is_real_variable
 from .discovery import CONF_VERSION
 from .discovery import async_discovery_data
 from .listener import async_ip_seen
@@ -132,20 +134,19 @@ CONNECTION_KEYS = (
 
 
 def _array_sizes(handler: SchemaCommonFlowHandler) -> dict[str, int]:
-    """Return the number of elements of the array variables, by name.
+    """Return the number of elements of the array variables, by name."""
+    return {
+        name: size
+        for name, (size, _) in alc_variables(_alc_file(handler)).items()
+        if size > 1
+    }
 
-    From the allocation file: Addr Id Array Offset Size Scope Type Name ...
-    """
+
+def _alc_file(handler: SchemaCommonFlowHandler) -> str | None:
+    """Return the allocation file of the controller."""
     hass = async_get_hass()
     coordinator = hass.data[DOMAIN][handler.parent_handler.config_entry.entry_id]
-    sizes: dict[str, int] = {}
-    for line in (coordinator.data.plc_info.alc_file or "").splitlines():
-        fields = line.split()
-        if line.startswith(";") or len(fields) < 8 or not fields[2].isdigit():
-            continue
-        if (size := int(fields[2])) > 1:
-            sizes[fields[7]] = size
-    return sizes
+    return coordinator.data.plc_info.alc_file
 
 
 def _tag_selector(handler: SchemaCommonFlowHandler) -> SelectSelector:
@@ -707,11 +708,12 @@ async def validate_select_edit(
     return {}
 
 
-def _check_number(user_input: dict[str, Any]) -> None:
+def _check_number(user_input: dict[str, Any], real: bool) -> None:
     """Check range, step and scale of a custom number.
 
-    The variable holds whole numbers: minimum, maximum and step must be whole
-    multiples of the scale, so every value of the range can be written.
+    An integer variable holds whole numbers: minimum, maximum and step must be
+    whole multiples of the scale, so every value of the range can be written.
+    A real variable takes any value.
     """
     if user_input[CONF_MIN] >= user_input[CONF_MAX]:
         raise SchemaFlowError("number_min_max")
@@ -719,6 +721,8 @@ def _check_number(user_input: dict[str, Any]) -> None:
         raise SchemaFlowError("number_step")
     if user_input[CONF_SCALE] <= 0:
         raise SchemaFlowError("number_scale")
+    if real:
+        return
     scale = user_input[CONF_SCALE]
 
     def is_multiple(value: float) -> bool:
@@ -735,7 +739,7 @@ async def validate_number_setup(
 ) -> dict[str, Any]:
     """Validate number input."""
     tag = _array_tag(handler, user_input)
-    _check_number(user_input)
+    _check_number(user_input, is_real_variable(_alc_file(handler), tag))
     _set_array_tag(user_input, tag)
     user_input[CONF_UNIQUE_ID] = str(uuid.uuid1())
 
@@ -759,9 +763,9 @@ async def validate_number_edit(
     handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
 ) -> dict[str, Any]:
     """Update edited number."""
-    _check_number(user_input)
-    handler.options.pop(EDIT_PLATFORM, None)
     number: dict[str, Any] = handler.options[NUMBER_DOMAIN][handler.flow_state["_idx"]]
+    _check_number(user_input, is_real_variable(_alc_file(handler), number[CONF_TAG]))
+    handler.options.pop(EDIT_PLATFORM, None)
     # Default name is tag name, the tag is not part of the edit form
     if user_input.get(CONF_NAME) is None:
         user_input[CONF_NAME] = number[CONF_TAG]
