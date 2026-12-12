@@ -25,6 +25,9 @@ from .light import is_general_error_ok
 from .models import HiqEntity
 from .models import module_device_info
 
+# Coordinator based, read only: updates are not limited
+PARALLEL_UPDATES = 0
+
 # first input number and number of modules, as in read_input() of the program
 INPUT_MODULES = {"lc": (0, 8), "ld": (100, 4)}
 

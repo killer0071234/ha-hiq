@@ -27,6 +27,9 @@ from .models import thermostat_device_info
 from .scene import defined_scenes
 from .scene import scene_device_info
 
+# Only one write to the controller at a time
+PARALLEL_UPDATES = 1
+
 
 async def async_setup_entry(
     hass: HomeAssistant,

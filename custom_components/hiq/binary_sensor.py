@@ -44,6 +44,9 @@ from .models import controller_identifier
 from .models import custom_device_info
 from .models import thermostat_device_info
 
+# Coordinator based, read only: updates are not limited
+PARALLEL_UPDATES = 0
+
 TEMPLATE_INVERTED = "{{value | string() == '0'}}"
 
 
