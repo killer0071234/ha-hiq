@@ -299,7 +299,10 @@ data:
 - **Polling.** The values of the entities are read every **5 s** from a
   directly connected controller, or through an scgi server on the Home
   Assistant host (the CybroScgiServer app). Through an scgi server on another
-  host, every **10 s**. Only the variables of enabled entities are read.
+  host, every **10 s**. Of the entity variables, only those of enabled
+  entities are read. A few variables the integration needs itself are always
+  read, such as the program timestamp, and with [Presence](#presence) its
+  settings.
 - **Pushed by the controller** (direct connection only). Button presses, scene
   and presence changes arrive at once. After such an event all values are read
   again, at most once a second.
