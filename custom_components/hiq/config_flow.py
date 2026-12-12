@@ -33,6 +33,7 @@ from homeassistant.config_entries import SOURCE_RECONFIGURE
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.config_entries import ConfigFlow
 from homeassistant.config_entries import ConfigFlowResult
+from homeassistant.config_entries import OptionsFlowWithReload
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.const import CONF_DEVICE_CLASS
 from homeassistant.const import CONF_HOST
@@ -904,8 +905,11 @@ OPTIONS_FLOW = {
 PREVIEW_TAG = "hiq_preview_tag"
 
 
-class HiqOptionsFlowHandler(SchemaOptionsFlowHandler):
-    """Options flow of the custom entities, with a preview of binary sensors."""
+class HiqOptionsFlowHandler(SchemaOptionsFlowHandler, OptionsFlowWithReload):
+    """Options flow of the custom entities, with a preview of binary sensors.
+
+    Changed options reload the entry (OptionsFlowWithReload).
+    """
 
     @staticmethod
     async def async_setup_preview(hass: HomeAssistant) -> None:

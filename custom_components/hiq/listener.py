@@ -154,6 +154,8 @@ async def _async_ip_moved(
     hass.config_entries.async_update_entry(
         entry, options={**entry.options, CONF_IP_ADDRESS: ip}
     )
+    # set up again with the new IP
+    hass.config_entries.async_schedule_reload(entry.entry_id)
     return MOVE_DONE
 
 
