@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
+from typing import Any
 from re import search
-from re import sub
 
 from cybro import VarType
 from homeassistant.components.select import DOMAIN as SELECT_DOMAIN
@@ -30,6 +30,7 @@ from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
 from .entity import HiqEntity
+from .entity import default_translation_key
 from .models import custom_device_info
 from .models import thermostat_device_info
 from .models import hvac_device_info
@@ -134,17 +135,19 @@ def add_custom_selects(
     ]
 
 
-@dataclass
-class HiqSelectEntityDescription[T](SelectEntityDescription):
+@dataclass(frozen=True, kw_only=True)
+class HiqSelectEntityDescription(SelectEntityDescription):
     """HIQ Select Entity Description."""
 
-    def __post_init__(self):
-        """Defaults the translation_key to the sensor key."""
-        self.has_entity_name = True
-        self.translation_key = (
-            self.translation_key
-            or sub(r"c\d+\.", "", self.key).replace(".", "_").lower()
-        )
+    has_entity_name: bool = True
+
+    def __post_init__(self) -> None:
+        """Default the translation_key to the key."""
+        if not self.translation_key:
+            # frozen: set like the dataclass does it
+            object.__setattr__(
+                self, "translation_key", default_translation_key(self.key)
+            )
 
 
 # thermostat selects: name -> options
@@ -280,11 +283,11 @@ class HiqSelectEntity(HiqEntity, SelectEntity):
         self,
         coordinator: HiqDataUpdateCoordinator,
         attr_options: dict[str, int],
-        entity_description: SelectEntityDescription | None = None,
+        entity_description: SelectEntityDescription,
         unique_id: str | None = None,
         var_write_req: str | None = None,
         write_tags: Callable[[int], dict[str, str]] | None = None,
-        dev_info: DeviceInfo = None,
+        dev_info: DeviceInfo | None = None,
     ) -> None:
         """Initialize a HIQ-Home select entity."""
         super().__init__(coordinator=coordinator)
@@ -300,15 +303,21 @@ class HiqSelectEntity(HiqEntity, SelectEntity):
         self.poll_var(self._var, VarType.INT)
         self._attr_options = list(attr_options)
         self._var_map = attr_options
-        self._option_by_value = {value: key for key, value in attr_options.items()}
+        # float keys: a value read as 2.0 is option 2 too
+        self._option_by_value: dict[float, str] = {
+            value: key for key, value in attr_options.items()
+        }
 
     @property
     def current_option(self) -> str | None:
         """Return the option."""
-        return self._option_by_value.get(self.coordinator.get_value(self._var))
+        value = self.coordinator.get_value(self._var)
+        if value is None or isinstance(value, str):
+            return None
+        return self._option_by_value.get(value)
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes."""
         try:
             desc = self.coordinator.data.vars[self._var].description
@@ -335,9 +344,9 @@ class HiqSelectEntity(HiqEntity, SelectEntity):
                 self._var_write_req,
             )
             await self.coordinator.async_write_vars(
-                {self._var: value, self._var_write_req: "1"}
+                {self._var: str(value), self._var_write_req: "1"}
             )
         else:
             LOGGER.debug("write value: %s -> %s (%s)", self._var, value, option)
-            await self.coordinator.async_write_var(self._var, value)
+            await self.coordinator.async_write_var(self._var, str(value))
         await self.coordinator.async_refresh()

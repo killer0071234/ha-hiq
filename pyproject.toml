@@ -22,17 +22,11 @@ implicit_reexport = true
 # Not typed yet, one module after the other is taken off this list
 [[tool.mypy.overrides]]
 module = [
-    "custom_components.hiq.binary_sensor",
-    "custom_components.hiq.button",
     "custom_components.hiq.climate",
     "custom_components.hiq.config_flow",
-    "custom_components.hiq.cover",
     "custom_components.hiq.light",
     "custom_components.hiq.number",
-    "custom_components.hiq.select",
     "custom_components.hiq.sensor",
-    "custom_components.hiq.switch",
-    "custom_components.hiq.weather",
 ]
 ignore_errors = true
 

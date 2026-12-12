@@ -8,7 +8,6 @@ from math import log10
 from dataclasses import dataclass
 from datetime import datetime
 from re import search
-from re import sub
 from typing import Any
 
 import probatio as vol
@@ -62,6 +61,7 @@ from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
 from .entity import HiqEntity
+from .entity import default_translation_key
 from .models import controller_identifier
 from .models import custom_device_info
 from .models import thermostat_device_info
@@ -162,19 +162,21 @@ def _migrate_custom_sensor_unique_id(
     entity_registry.async_update_entity(entity_id, new_unique_id=unique_id)
 
 
-@dataclass
+@dataclass(frozen=True, kw_only=True)
 class HiqSensorEntityDescription(SensorEntityDescription):
     """HIQ Sensor Entity Description."""
 
+    has_entity_name: bool = True
+
     value_conversion_function: Callable[[Any], str] | None = None
 
-    def __post_init__(self):
-        """Defaults the translation_key to the sensor key."""
-        self.has_entity_name = True
-        self.translation_key = (
-            self.translation_key
-            or sub(r"c\d+\.", "", self.key).replace(".", "_").lower()
-        )
+    def __post_init__(self) -> None:
+        """Default the translation_key to the key."""
+        if not self.translation_key:
+            # frozen: set like the dataclass does it
+            object.__setattr__(
+                self, "translation_key", default_translation_key(self.key)
+            )
 
 
 def add_system_tags(
@@ -695,7 +697,7 @@ class HiqSensorEntity(HiqEntity, SensorEntity):
         )
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes."""
         try:
             desc = self.coordinator.data.vars[self._var].description

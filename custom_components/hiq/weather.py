@@ -39,7 +39,7 @@ async def async_setup_entry(
 
     coordinator = entry.runtime_data
 
-    var_prefix = f"c{coordinator.data.plc_info.nad}.weather_"
+    var_prefix = f"c{coordinator.cybro.nad}.weather_"
     # search for any weather station var
     if not any(f"{var_prefix}{name}" in coordinator.plc_vars for name in WEATHER_VARS):
         return
@@ -87,24 +87,24 @@ class HiqWeatherEntity(HiqEntity, WeatherEntity):
     @property
     def native_temperature(self) -> float | None:
         """Return the temperature."""
-        return self.coordinator.get_value(f"{self._attr_unique_id}temperature", 0.1, 1)
+        return self.coordinator.get_number(f"{self._attr_unique_id}temperature", 0.1, 1)
 
     @property
     def native_pressure(self) -> float | None:
         """Return the pressure."""
-        return self.coordinator.get_value(f"{self._attr_unique_id}pressure", 0.1, 1)
+        return self.coordinator.get_number(f"{self._attr_unique_id}pressure", 0.1, 1)
 
     @property
     def humidity(self) -> float | None:
         """Return the humidity."""
-        return self.coordinator.get_value(f"{self._attr_unique_id}humidity")
+        return self.coordinator.get_number(f"{self._attr_unique_id}humidity")
 
     @property
     def native_wind_speed(self) -> float | None:
         """Return the wind speed."""
-        return self.coordinator.get_value(f"{self._attr_unique_id}wind_speed", 0.1, 1)
+        return self.coordinator.get_number(f"{self._attr_unique_id}wind_speed", 0.1, 1)
 
     @property
-    def wind_bearing(self) -> int | None:
+    def wind_bearing(self) -> float | None:
         """Return the wind bearing."""
-        return self.coordinator.get_value(f"{self._attr_unique_id}wind_direction")
+        return self.coordinator.get_number(f"{self._attr_unique_id}wind_direction")

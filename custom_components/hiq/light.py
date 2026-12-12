@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from re import sub
 from typing import Any
 
 from homeassistant.components.light import ATTR_BRIGHTNESS
@@ -34,6 +33,7 @@ from .const import MANUFACTURER_URL
 from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
 from .entity import HiqEntity
+from .entity import default_translation_key
 from .models import module_device_info
 
 # Updates come from the coordinator: this limits only entity updates, not actions
@@ -59,17 +59,19 @@ async def async_setup_entry(
         async_add_entities(lights)
 
 
-@dataclass
+@dataclass(frozen=True, kw_only=True)
 class HiqLightEntityDescription(LightEntityDescription):
     """HIQ Light Entity."""
 
-    def __post_init__(self):
-        """Defaults the translation_key to the sensor key."""
-        self.has_entity_name = True
-        self.translation_key = (
-            self.translation_key
-            or sub(r"c\d+\.", "", self.key).replace(".", "_").lower()
-        )
+    has_entity_name: bool = True
+
+    def __post_init__(self) -> None:
+        """Default the translation_key to the key."""
+        if not self.translation_key:
+            # frozen: set like the dataclass does it
+            object.__setattr__(
+                self, "translation_key", default_translation_key(self.key)
+            )
 
 
 def is_general_error_ok(coordinator: HiqDataUpdateCoordinator, var: str) -> bool:
@@ -322,7 +324,7 @@ class HiqUpdateLight(HiqEntity, LightEntity):
         await self.coordinator.async_refresh()
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes."""
         try:
             desc = self.coordinator.data.vars[self._attr_unique_id].description
