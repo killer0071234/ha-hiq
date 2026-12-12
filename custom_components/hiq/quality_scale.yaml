@@ -18,7 +18,9 @@ rules:
     status: exempt
     comment: |
       This integration does not provide automation triggers. Its button inputs
-      are event entities, which work with the button triggers of Home Assistant.
+      are event entities: they work with the event trigger of Home Assistant and,
+      as they report the standard button event types, with its button triggers
+      (2026.12 and newer).
   entity-event-setup: done
   entity-unique-id: done
   has-entity-name: done
