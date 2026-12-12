@@ -30,8 +30,8 @@
           "address": "Controller address (NAD)"
         },
         "data_description": {
-          "host": "Host name or IP address of the scgi server. For the CybroScgiServer add-on use 85493909-cybroscgiserver.",
-          "port": "Port of the scgi server. For the CybroScgiServer add-on use 4000.",
+          "host": "Host name or IP address of the scgi server. For the CybroScgiServer app use 85493909-cybroscgiserver.",
+          "port": "Port of the scgi server. For the CybroScgiServer app use 4000.",
           "address": "Network address (NAD) of the HIQ controller, e.g. 1000."
         }
       },
@@ -63,8 +63,8 @@
           "address": "Controller address (NAD)"
         },
         "data_description": {
-          "host": "Host name or IP address of the scgi server. For the CybroScgiServer add-on use 85493909-cybroscgiserver.",
-          "port": "Port of the scgi server. For the CybroScgiServer add-on use 4000.",
+          "host": "Host name or IP address of the scgi server. For the CybroScgiServer app use 85493909-cybroscgiserver.",
+          "port": "Port of the scgi server. For the CybroScgiServer app use 4000.",
           "address": "Network address (NAD) of the HIQ controller, e.g. 1000."
         }
       },

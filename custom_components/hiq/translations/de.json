@@ -30,8 +30,8 @@
           "address": "Adresse der Steuerung (NAD)"
         },
         "data_description": {
-          "host": "Hostname oder IP-Adresse des SCGI Servers. Für das CybroScgiServer Add-on 85493909-cybroscgiserver verwenden.",
-          "port": "Port des SCGI Servers. Für das CybroScgiServer Add-on 4000 verwenden.",
+          "host": "Hostname oder IP-Adresse des SCGI Servers. Für die CybroScgiServer App 85493909-cybroscgiserver verwenden.",
+          "port": "Port des SCGI Servers. Für die CybroScgiServer App 4000 verwenden.",
           "address": "Netzwerkadresse (NAD) der HIQ Steuerung, z. B. 1000."
         }
       },
@@ -63,8 +63,8 @@
           "address": "Adresse der Steuerung (NAD)"
         },
         "data_description": {
-          "host": "Hostname oder IP-Adresse des SCGI Servers. Für das CybroScgiServer Add-on 85493909-cybroscgiserver verwenden.",
-          "port": "Port des SCGI Servers. Für das CybroScgiServer Add-on 4000 verwenden.",
+          "host": "Hostname oder IP-Adresse des SCGI Servers. Für die CybroScgiServer App 85493909-cybroscgiserver verwenden.",
+          "port": "Port des SCGI Servers. Für die CybroScgiServer App 4000 verwenden.",
           "address": "Netzwerkadresse (NAD) der HIQ Steuerung, z. B. 1000."
         }
       },
