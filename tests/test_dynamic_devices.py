@@ -106,3 +106,27 @@ async def test_skipped_units_in_diagnostics(
     )
 
     assert diagnostics["coordinator"]["skipped_units"] == {ERROR_FLAG: 1}
+
+
+async def test_power_meter_added_when_it_works(
+    hass: HomeAssistant,
+    controller: FakeController,
+    mock_config_entry: MockConfigEntry,
+    enable_all_entities: None,
+) -> None:
+    """Test a power meter skipped for its meter error is added once it works."""
+    meter_error = f"c{NAD}.power_meter_error"
+    power = "sensor.energy_c1000_power_meter_power"
+    controller.values[meter_error] = "1"
+    mock_config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(power) is None
+
+    controller.values[meter_error] = "0"
+    for _ in range(SKIPPED_UNIT_OK_POLLS):
+        await refresh(hass, mock_config_entry)
+    await hass.async_block_till_done()
+    await refresh(hass, mock_config_entry)
+
+    assert hass.states.get(power).state == "1200"
