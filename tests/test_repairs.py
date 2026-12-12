@@ -302,16 +302,17 @@ async def test_port_left_when_apps_unknown(
 ) -> None:
     """Test the port isn't taken while the apps can't be read, without issue."""
     supervisor.addons.list.side_effect = SupervisorError("boom")
-    free = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    free.bind(("127.0.0.1", 0))
-    port = free.getsockname()[1]
-    free.close()
+    # kept bound, so the fallback socket (any port) can't get this one by chance
+    reserved = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    reserved.bind(("127.0.0.1", 0))
+    port = reserved.getsockname()[1]
     entry = direct_entry()
 
     with patch(f"{TRANSPORT}.LOCAL_PORT", port):
         await _setup(hass, entry)
 
         assert async_current_transport(hass).local_addr[1] != port
+    reserved.close()
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_PORT_IN_USE) is None
     assert entry.state is ConfigEntryState.LOADED
 
