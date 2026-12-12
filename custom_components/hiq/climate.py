@@ -299,5 +299,5 @@ class HiqThermostat(HiqEntity, ClimateEntity):
         tags: dict[str, int | str] = {setpoint: int(temperature * 10.0)}
         if req := get_write_req_th(setpoint, self._prefix):
             tags[req] = "1"
-        await self.coordinator.cybro.request(tags)
+        await self.coordinator.async_write_vars(tags)
         await self.coordinator.async_refresh()

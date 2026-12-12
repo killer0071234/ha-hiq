@@ -196,7 +196,7 @@ class HiqSwitchEntity(HiqEntity, SwitchEntity):
                 new_val,
                 self._var_write_req,
             )
-            await self.coordinator.cybro.request(
+            await self.coordinator.async_write_vars(
                 {self._attr_unique_id: str(new_val), self._var_write_req: "1"}
             )
         else:

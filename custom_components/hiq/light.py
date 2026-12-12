@@ -449,7 +449,7 @@ class HiqColorChannelLight(HiqUpdateLight, RestoreEntity):
             tags[f"{self._module}_rgb_hue"] = str(round(min(100, max(0, percent))))
         tags[f"{self._module}_rgb_req"] = "1"
         LOGGER.debug("Light '%s' color -> %s", self._attr_unique_id, tags)
-        await self.coordinator.cybro.request(tags)
+        await self.coordinator.async_write_vars(tags)
         if hs_color is not None:
             self._hs = (float(hs_color[0]), float(hs_color[1]))
         else:

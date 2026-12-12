@@ -420,3 +420,17 @@ def test_no_untranslated_errors() -> None:
     )
 
     assert untranslated == []
+
+
+def test_platforms_write_through_coordinator() -> None:
+    """Test entities write with the coordinator, which translates write errors."""
+    direct = sorted(
+        f"{path.name}: {call}"
+        for path in INTEGRATION.glob("*.py")
+        if path.name not in ("coordinator.py", "config_flow.py", "repairs.py")
+        for call in re.findall(
+            r"cybro\.(?:write_var|request)\(", path.read_text(encoding="utf-8")
+        )
+    )
+
+    assert direct == []

@@ -325,7 +325,7 @@ class HiqSelectEntity(HiqEntity, SelectEntity):
         if self._write_tags:
             tags = self._write_tags(value)
             LOGGER.debug("write value: %s -> %s (%s)", self._var, tags, option)
-            await self.coordinator.cybro.request(tags)
+            await self.coordinator.async_write_vars(tags)
         elif self._var_write_req:
             LOGGER.debug(
                 "write value: %s -> %s (%s) (+%s)",
@@ -334,7 +334,7 @@ class HiqSelectEntity(HiqEntity, SelectEntity):
                 option,
                 self._var_write_req,
             )
-            await self.coordinator.cybro.request(
+            await self.coordinator.async_write_vars(
                 {self._var: value, self._var_write_req: "1"}
             )
         else:

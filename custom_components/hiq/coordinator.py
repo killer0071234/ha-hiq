@@ -452,6 +452,20 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
                 translation_placeholders={"variable": name, "error": str(error)},
             ) from error
 
+    async def async_write_vars(self, values: dict[str, str]) -> None:
+        """Write variables in one request, raise a translated error on failure."""
+        try:
+            await self.cybro.request(values)
+        except CybroError as error:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="write_failed",
+                translation_placeholders={
+                    "variable": ", ".join(values),
+                    "error": str(error),
+                },
+            ) from error
+
     @property
     def via_device_info(self) -> dict[str, str | None]:
         """Return the DeviceInfo fields linking a device to the controller."""
