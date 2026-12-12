@@ -393,7 +393,7 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         plc_info = asdict(data.plc_info) if data and data.plc_info else None
         if plc_info is not None:
             # the whole allocation file and variable list are too long to share
-plc_info["alc_file"] = f"{len((plc_info['alc_file'] or '').splitlines())} lines"
+            plc_info["alc_file"] = f"{len((plc_info['alc_file'] or '').splitlines())} lines"
             plc_info["plc_vars"] = f"{len(plc_info['plc_vars'])} variables"
         return {
             "target": self._target,
