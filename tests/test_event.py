@@ -182,7 +182,7 @@ async def test_forged_socket_dropped(
     """Test a socket with the controller's NAD from another IP fires nothing."""
     entry = direct_entry(ip_address=ip)
     await setup_entry(hass, entry)
-    client = hass.data[DOMAIN][entry.entry_id].cybro.client
+    client = entry.runtime_data.cybro.client
     assert client.ip == "127.0.0.1"
     lc_input = event_entity(hass, "lc00_ix03")
     forger = await start_hiq_controller(
@@ -240,7 +240,7 @@ async def test_refresh_after_a_second(
     """Test socket messages refresh the values once, not before a second."""
     entry = direct_entry()
     await setup_entry(hass, entry)
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     assert hass.states.get(LIGHT).state == "on"
     socket_controller["lc00_qx00"] = 0
 
@@ -267,7 +267,7 @@ async def test_no_socket(
     entry = direct_entry()
     await setup_entry(hass, entry)
 
-    assert not hass.data[DOMAIN][entry.entry_id].has_socket
+    assert not entry.runtime_data.has_socket
     assert not hass.states.async_entity_ids("event")
 
 
@@ -275,7 +275,7 @@ async def test_scgi_no_socket(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """Test entries using the scgi server get no socket and no events."""
-    assert not hass.data[DOMAIN][init_integration.entry_id].has_socket
+    assert not init_integration.runtime_data.has_socket
     assert not hass.states.async_entity_ids("event")
 
 
@@ -299,7 +299,7 @@ async def test_reload_removes_handler(
 
     assert async_current_transport(hass)._callbacks is callbacks
     assert len(callbacks) == count + 1
-    assert hass.data[DOMAIN][entry.entry_id].has_socket
+    assert entry.runtime_data.has_socket
     second_controller.close()
 
 
@@ -339,7 +339,7 @@ async def test_new_program_reloads(
     await refresh(hass, entry)
     await hass.async_block_till_done()
 
-    assert hass.data[DOMAIN][entry.entry_id].has_socket
+    assert entry.runtime_data.has_socket
     assert event_entity(hass, "lc00_ix03") is not None
     # the new program doesn't reload again
     with patch.object(hass.config_entries, "async_schedule_reload") as reload:

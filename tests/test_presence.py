@@ -59,7 +59,7 @@ async def _setup(hass: HomeAssistant, options: dict) -> MockConfigEntry:
 
 
 async def _refresh(hass: HomeAssistant, entry: MockConfigEntry) -> None:
-    await hass.data[DOMAIN][entry.entry_id].async_refresh()
+    await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
 
 
@@ -162,7 +162,7 @@ async def test_not_set_up(hass: HomeAssistant, controller: FakeController) -> No
     await _refresh(hass, entry)
 
     assert controller.written(SIGNAL) == []
-    assert not hass.data[DOMAIN][entry.entry_id].async_setup_presence()
+    assert not entry.runtime_data.async_setup_presence()
 
 
 async def test_repair_when_disabled(

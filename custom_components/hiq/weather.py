@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from cybro import VarType
 from homeassistant.components.weather import WeatherEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     UnitOfPressure,
     UnitOfSpeed,
@@ -24,8 +23,9 @@ from .const import (
     MANUFACTURER,
     MANUFACTURER_URL,
 )
+from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
-from .models import HiqEntity
+from .entity import HiqEntity
 
 PARALLEL_UPDATES = 1
 
@@ -33,11 +33,11 @@ WEATHER_VARS = ("temperature", "humidity", "wind_speed", "wind_direction", "pres
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant, entry: HiqConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Add a User Programmed Weather Station entity from a config_entry."""
 
-    coordinator: HiqDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     var_prefix = f"c{coordinator.data.plc_info.nad}.weather_"
     # search for any weather station var

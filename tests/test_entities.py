@@ -380,7 +380,7 @@ async def test_thermostat_buttons_controller_id_from_hvac_tag(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """Test the controller id is taken from the hvac tags, not the last variable."""
-    coordinator = hass.data[DOMAIN][init_integration.entry_id]
+    coordinator = init_integration.runtime_data
     coordinator.data.plc_info.plc_vars["unrelated"] = "int"
 
     buttons = button.add_hvac_tags(coordinator)

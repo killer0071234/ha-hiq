@@ -9,7 +9,6 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
 )
 
-from custom_components.hiq.const import DOMAIN
 
 from .common import call_service, refresh, setup_with_tags
 
@@ -115,7 +114,7 @@ async def test_undefined_scenes_not_polled(
     await setup_with_tags(hass, aioclient_mock, mock_config_entry, SCENE_TAGS)
 
     calls = len(aioclient_mock.mock_calls)
-    await hass.data[DOMAIN][mock_config_entry.entry_id].async_refresh()
+    await mock_config_entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     polled = " ".join(str(call[1]) for call in aioclient_mock.mock_calls[calls:])
 

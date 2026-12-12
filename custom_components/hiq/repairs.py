@@ -24,6 +24,7 @@ from .const import ISSUE_PORT_IN_USE
 from .const import ISSUE_PRESENCE_PHONE_DISABLED
 from .const import LOGGER
 from .const import PRESENCE_PHONE_ENABLE_TAG
+from .coordinator import loaded_coordinator
 
 
 def _supervisor(hass: HomeAssistant):
@@ -199,7 +200,7 @@ class EnablePresenceFlow(RepairsFlow):
         self, user_input: dict[str, str] | None = None
     ) -> RepairsFlowResult:
         """Write presence_phone_enable once confirmed."""
-        coordinator = self.hass.data.get(DOMAIN, {}).get(self._entry_id)
+        coordinator = loaded_coordinator(self.hass, self._entry_id)
         if coordinator is None:
             return self.async_abort(reason="not_loaded")
         if user_input is None:

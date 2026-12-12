@@ -257,7 +257,7 @@ async def test_switch_scgi_entry_to_direct(
         "sensor": [CUSTOM_SENSOR],
     }
     assert entry.state is config_entries.ConfigEntryState.LOADED
-    assert type(hass.data[DOMAIN][entry.entry_id].cybro).__name__ == "CybroDirect"
+    assert type(entry.runtime_data.cybro).__name__ == "CybroDirect"
     assert {
         e.entity_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)
     } == entities

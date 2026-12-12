@@ -98,7 +98,7 @@ async def init_integration(
     assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
     # entities register their variables during setup, the next poll reads them
-    await hass.data[DOMAIN][mock_config_entry.entry_id].async_refresh()
+    await mock_config_entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     return mock_config_entry
 

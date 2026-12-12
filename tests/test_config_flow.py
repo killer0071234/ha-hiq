@@ -175,7 +175,7 @@ async def _add_entity_step(
 async def _reload_data(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     """Wait for the entry reload and read the new variables."""
     await hass.async_block_till_done()
-    await hass.data[DOMAIN][entry.entry_id].async_refresh()
+    await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
 
 
@@ -975,7 +975,7 @@ async def _set_value(
     value: str,
 ) -> None:
     controller.values[f"c1000.{tag}"] = value
-    await hass.data[DOMAIN][entry.entry_id].async_refresh()
+    await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
 
 
@@ -1325,7 +1325,7 @@ async def test_binary_sensor_preview_stops_polling(
 ) -> None:
     """Test the variable of the preview is polled only while it is shown."""
     entry = init_integration
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     result = await _add_entity_step(hass, entry, "binary_sensor")
     var = "c1000.th00_max_time"
     users = coordinator._var_users.get(var, 0)

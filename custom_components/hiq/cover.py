@@ -11,7 +11,6 @@ from homeassistant.components.cover import CoverDeviceClass
 from homeassistant.components.cover import CoverEntity
 from homeassistant.components.cover import CoverEntityDescription
 from homeassistant.components.cover import CoverEntityFeature
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -26,9 +25,10 @@ from .const import DOMAIN
 from .const import LOGGER
 from .const import MANUFACTURER
 from .const import MANUFACTURER_URL
+from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
-from .models import HiqEntity
+from .entity import HiqEntity
 from .models import module_device_info
 
 # Updates come from the coordinator: this limits only entity updates, not actions
@@ -37,11 +37,11 @@ PARALLEL_UPDATES = 1
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HiqConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up HIQ-Home blind based on a config entry."""
-    coordinator: HiqDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     blinds = find_blinds(
         coordinator,

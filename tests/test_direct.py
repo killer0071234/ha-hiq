@@ -42,7 +42,7 @@ async def test_setup(
     await setup_entry(hass, entry)
 
     assert entry.state is ConfigEntryState.LOADED
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     assert isinstance(coordinator.cybro, CybroDirect)
     assert coordinator.update_interval == SCAN_INTERVAL_DIRECT
     assert hass.states.get(LIGHT).state == "on"
@@ -69,7 +69,7 @@ async def test_setup_without_ip(
     await setup_entry(hass, entry)
 
     assert entry.state is ConfigEntryState.LOADED
-    assert hass.data[DOMAIN][entry.entry_id].cybro.client.ip == "127.0.0.1"
+    assert entry.runtime_data.cybro.client.ip == "127.0.0.1"
 
 
 async def test_setup_retry_releases_transport(
@@ -98,7 +98,7 @@ async def test_unavailable_on_timeout(
     await refresh(hass, entry)
 
     assert hass.states.get(LIGHT).state == STATE_UNAVAILABLE
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     assert "Could not connect" in str(coordinator.last_exception)
 
     abus_controller.silent = False
@@ -122,14 +122,14 @@ async def test_controllers_share_one_transport(
 
     assert first.state is ConfigEntryState.LOADED
     assert second.state is ConfigEntryState.LOADED
-    transport = hass.data[DOMAIN][first.entry_id].cybro.transport
-    assert hass.data[DOMAIN][second.entry_id].cybro.transport is transport
+    transport = first.runtime_data.cybro.transport
+    assert second.runtime_data.cybro.transport is transport
 
     with patch.object(transport, "close", wraps=transport.close) as close:
         assert await hass.config_entries.async_unload(first.entry_id)
         await refresh(hass, second)
         assert second.state is ConfigEntryState.LOADED
-        assert hass.data[DOMAIN][second.entry_id].last_update_success
+        assert second.runtime_data.last_update_success
         close.assert_not_called()
 
         assert await hass.config_entries.async_unload(second.entry_id)
@@ -152,7 +152,7 @@ async def test_port_in_use(
 
         assert entry.state is ConfigEntryState.LOADED
         assert hass.states.get(LIGHT).state == "on"
-        transport = hass.data[DOMAIN][entry.entry_id].cybro.transport
+        transport = entry.runtime_data.cybro.transport
         assert transport.local_addr[1] != port
         issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_PORT_IN_USE)
         assert issue is not None

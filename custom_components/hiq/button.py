@@ -10,7 +10,6 @@ from re import sub
 from cybro import VarType
 from homeassistant.components.button import ButtonEntity
 from homeassistant.components.button import ButtonEntityDescription
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
@@ -18,11 +17,11 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import ATTR_DESCRIPTION
 from .const import ATTR_VARIABLE
-from .const import DOMAIN
 from .const import LOGGER
+from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
-from .models import HiqEntity
+from .entity import HiqEntity
 from .models import thermostat_device_info
 from .scene import defined_scenes
 from .scene import scene_device_info
@@ -33,11 +32,11 @@ PARALLEL_UPDATES = 1
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HiqConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up HIQ-Home select based on a config entry."""
-    coordinator: HiqDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     hvac_tags = add_hvac_tags(
         coordinator,

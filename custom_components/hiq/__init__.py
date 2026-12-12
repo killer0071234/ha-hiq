@@ -51,7 +51,9 @@ from .const import SERVICE_HOME
 from .const import SERVICE_PRECEDE
 from .const import SERVICE_PRESENCE_SIGNAL
 from .const import SERVICE_WRITE_TAG
+from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
+from .coordinator import loaded_coordinator
 from .discovery import async_setup_discovery
 from .models import controller_identifier
 from .transport import async_get_transport
@@ -242,7 +244,7 @@ def _migrate_device_identifiers(hass: HomeAssistant, entry: ConfigEntry) -> None
             LOGGER.warning("Device %s keeps its identifiers: %s", device.name, err)
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: HiqConfigEntry) -> bool:
     """Set up HIQ from a config entry."""
     transport = None
     if entry.options.get(CONF_CONNECTION) == CONNECTION_DIRECT:
@@ -296,7 +298,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if unsub_presence := coordinator.async_setup_presence():
         entry.async_on_unload(unsub_presence)
 
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    entry.runtime_data = coordinator
 
     # Set up all platforms for this device/entry.
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -307,19 +309,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: HiqConfigEntry) -> bool:
     """Unload HIQ config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        coordinator: HiqDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+        coordinator = entry.runtime_data
 
         # Ensure disconnected and cleanup stop sub
         if coordinator.unsub:
             coordinator.unsub()
 
-        hass.data[DOMAIN].pop(entry.entry_id)
-        if not hass.data[DOMAIN]:
-            del hass.data[DOMAIN]
         # checked again when the entry is loaded
         ir.async_delete_issue(hass, DOMAIN, coordinator.presence_issue_id)
 
@@ -357,13 +356,14 @@ def _target_coordinators(
 
     if not data.get(ATTR_ENTITY_ID) and not data.get(ATTR_DEVICE_ID):
         return []
-    loaded = hass.data.get(DOMAIN, {})
-    entries = list(dict.fromkeys(entries))
-    if not entries or any(entry not in loaded for entry in entries):
+    coordinators = [
+        loaded_coordinator(hass, entry_id) for entry_id in dict.fromkeys(entries)
+    ]
+    if not coordinators or None in coordinators:
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="no_loaded_controller"
         )
-    return [loaded[entry] for entry in entries]
+    return coordinators
 
 
 async def _async_write_tags(

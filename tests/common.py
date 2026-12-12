@@ -14,7 +14,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
 )
 
-from custom_components.hiq.const import DOMAIN, IP_MOVE_CONFIRM
+from custom_components.hiq.const import IP_MOVE_CONFIRM
 
 from .fake_controller import FakeController
 
@@ -37,7 +37,7 @@ async def confirm_ip_move(hass: HomeAssistant) -> None:
 
 async def refresh(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     """Poll the controller and update all entity states."""
-    await hass.data[DOMAIN][entry.entry_id].async_refresh()
+    await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
 
 

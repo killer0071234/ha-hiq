@@ -101,7 +101,7 @@ async def test_entities_unavailable_on_timeout(
     init_integration: MockConfigEntry,
 ) -> None:
     """Test a timeout of the SCGI server makes the entities unavailable."""
-    coordinator = hass.data[DOMAIN][init_integration.entry_id]
+    coordinator = init_integration.runtime_data
 
     with patch.object(
         coordinator.cybro, "update", side_effect=CybroConnectionTimeoutError
@@ -139,7 +139,7 @@ async def test_module_info_read_before_platforms(
     forward = hass.config_entries.async_forward_entry_setups
 
     async def _forward(entry, platforms) -> None:
-        coordinator = hass.data[DOMAIN][entry.entry_id]
+        coordinator = entry.runtime_data
         polled_at_platform_setup.extend(
             name
             for name in ("c1000.th00_iex_card_id", "c1000.th00_firmware_version")
@@ -194,7 +194,7 @@ async def _polled_after_setup(
 ) -> str:
     """Return the variables requested by a poll after setup."""
     calls = len(aioclient_mock.mock_calls)
-    await hass.data[DOMAIN][entry.entry_id].async_refresh()
+    await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     return " ".join(str(call[1]) for call in aioclient_mock.mock_calls[calls:])
 
@@ -282,7 +282,7 @@ async def test_entities_unavailable_while_offline(
     init_integration: MockConfigEntry,
 ) -> None:
     """Test entities become unavailable and recover with the controller."""
-    coordinator = hass.data[DOMAIN][init_integration.entry_id]
+    coordinator = init_integration.runtime_data
     assert hass.states.get(LIGHT).state == "on"
 
     controller.online = False
@@ -407,7 +407,7 @@ async def test_unload_one_of_two_controllers(
     await hass.async_block_till_done()
 
     assert second.state is ConfigEntryState.LOADED
-    coordinator = hass.data[DOMAIN][second.entry_id]
+    coordinator = second.runtime_data
     await coordinator.async_refresh()
     assert coordinator.last_update_success
 

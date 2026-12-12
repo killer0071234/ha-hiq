@@ -100,7 +100,7 @@ async def test_setup(
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     for _ in range(2):
         await coordinator.async_refresh()
         await hass.async_block_till_done()
@@ -148,7 +148,7 @@ async def test_thermostat_device_info(
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     thermostats = sorted(
         {
             name.removesuffix("_general_error")

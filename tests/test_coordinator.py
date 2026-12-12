@@ -7,7 +7,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.template import Template
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.hiq.const import DOMAIN
 from custom_components.hiq.coordinator import HiqDataUpdateCoordinator
 
 from .fake_controller import FakeController
@@ -20,7 +19,7 @@ async def coordinator(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> HiqDataUpdateCoordinator:
     """Return the coordinator with scan_time polled."""
-    coordinator = hass.data[DOMAIN][init_integration.entry_id]
+    coordinator = init_integration.runtime_data
     coordinator.data.add_var(VAR)
     await coordinator.async_refresh()
     return coordinator
