@@ -13,6 +13,7 @@ import voluptuous as vol
 from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_DEVICE_ID
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.const import CONF_ADDRESS
@@ -318,11 +319,10 @@ async def async_remove_config_entry_device(
     A unit can also be missing for a while (eg: general_error set), so its
     devices aren't deleted on their own.
     """
-    coordinator = getattr(entry, "runtime_data", None)
-    if coordinator is None:
-        # not loaded: unknown which devices the program has
+    if entry.state is not ConfigEntryState.LOADED:
+        # not (fully) loaded: unknown which devices the program has
         return False
-    return not device.identifiers & coordinator.provided_devices
+    return not device.identifiers & entry.runtime_data.provided_devices
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: HiqConfigEntry) -> bool:

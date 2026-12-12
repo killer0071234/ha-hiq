@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -104,6 +105,21 @@ async def test_not_loaded_kept(
     """Test nothing is deleted while the entry isn't loaded (program unknown)."""
     device = _stale_device(hass, init_integration)
     assert await hass.config_entries.async_unload(init_integration.entry_id)
+
+    assert not await _remove(hass, hass_ws_client, init_integration, device)
+    assert dr.async_get(hass).async_get(device.id) is not None
+
+
+async def test_not_fully_loaded_kept(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test nothing is deleted while the entry has runtime data but isn't loaded."""
+    device = _stale_device(hass, init_integration)
+    # eg: a platform failed after the coordinator was stored
+    init_integration.mock_state(hass, ConfigEntryState.SETUP_IN_PROGRESS)
+    assert init_integration.runtime_data is not None
 
     assert not await _remove(hass, hass_ws_client, init_integration, device)
     assert dr.async_get(hass).async_get(device.id) is not None
