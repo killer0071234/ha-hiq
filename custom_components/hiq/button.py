@@ -27,6 +27,9 @@ from .models import thermostat_device_info
 from .scene import defined_scenes
 from .scene import scene_device_info
 
+# Updates come from the coordinator: this limits only entity updates, not actions
+PARALLEL_UPDATES = 1
+
 
 async def async_setup_entry(
     hass: HomeAssistant,

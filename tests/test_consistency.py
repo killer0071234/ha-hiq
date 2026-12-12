@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import re
 from pathlib import Path
@@ -13,6 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.hiq import PLATFORMS
 from custom_components.hiq.const import DOMAIN
 
 ROOT = Path(__file__).parent.parent
@@ -350,3 +352,11 @@ def test_manifest_keys_sorted() -> None:
     keys = list(_json(INTEGRATION / "manifest.json"))
 
     assert keys == ["domain", "name", *sorted(keys[2:])]
+
+
+@pytest.mark.parametrize("platform", [platform.value for platform in PLATFORMS])
+def test_platform_sets_parallel_updates(platform: str) -> None:
+    """Test every platform limits its parallel updates (quality scale, Silver)."""
+    module = importlib.import_module(f"custom_components.hiq.{platform}")
+
+    assert isinstance(getattr(module, "PARALLEL_UPDATES", None), int)

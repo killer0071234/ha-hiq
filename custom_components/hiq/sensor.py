@@ -67,6 +67,9 @@ from .models import custom_device_info
 from .models import thermostat_device_info
 from .models import hvac_device_info
 
+# Updates come from the coordinator, nothing to limit
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,

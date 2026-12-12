@@ -37,6 +37,9 @@ from .parameters import find_module_parameters
 from .parameters import module_parameter_tags
 from .parameters import output_device_info
 
+# Updates come from the coordinator: this limits only entity updates, not actions
+PARALLEL_UPDATES = 1
+
 HA_TO_CYBRO_TEMP_SOURCE_MAP = {
     "internal_sensor": 0,
     "external_sensor": 1,

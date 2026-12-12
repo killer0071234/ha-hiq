@@ -39,6 +39,9 @@ from .models import thermostat_device_info
 from .light import is_general_error_ok
 from . import get_write_req_th
 
+# Updates come from the coordinator: this limits only entity updates, not actions
+PARALLEL_UPDATES = 1
+
 SUPPORT_FLAGS = (
     ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.PRESET_MODE
 )
