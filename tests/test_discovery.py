@@ -5,6 +5,7 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
+from cybro import CybroError
 from cybro.abus import PlcStatus
 from cybro.testing import FakeAbusController
 from homeassistant import config_entries
@@ -126,6 +127,30 @@ async def test_stopped_controller_not_offered(
     assert checked == {}
 
     hiq_controller.plc_status = PlcStatus.RUN
+    assert len(await _discover(hass, checked)) == 1
+
+
+@pytest.mark.parametrize("error", [OSError("port in use"), CybroError("bad frame")])
+async def test_scan_fails(hass: HomeAssistant, error: Exception) -> None:
+    """Test a failed scan offers nothing and doesn't raise."""
+    with patch(
+        "custom_components.hiq.discovery.async_scan_transport", side_effect=error
+    ):
+        assert await _discover(hass) == []
+
+
+async def test_unreadable_program_checked_again(
+    hass: HomeAssistant, hiq_controller: FakeAbusController
+) -> None:
+    """Test a controller whose program can't be read is checked on the next scan."""
+    checked: dict = {}
+    with patch(
+        "custom_components.hiq.discovery._async_hiq_version",
+        side_effect=CybroError("no answer"),
+    ):
+        assert await _discover(hass, checked) == []
+    assert checked == {}
+
     assert len(await _discover(hass, checked)) == 1
 
 
