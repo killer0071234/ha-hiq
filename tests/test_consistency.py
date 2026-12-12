@@ -68,6 +68,23 @@ async def test_entities_have_translated_names(
         assert missing == [], f"missing in {language}.json: {missing}"
 
 
+async def test_entities_have_no_fixed_icon(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Test icons come from icon translations, not the code (quality scale)."""
+    entries = er.async_entries_for_config_entry(
+        er.async_get(hass), init_integration.entry_id
+    )
+    assert entries
+
+    with_icon = sorted(
+        e.entity_id
+        for e in entries
+        if (state := hass.states.get(e.entity_id)) and "icon" in state.attributes
+    )
+    assert with_icon == []
+
+
 async def test_select_options_translated(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
