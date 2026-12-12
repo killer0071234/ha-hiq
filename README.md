@@ -4,6 +4,7 @@
 [![hacs][hacsbadge]][hacs]
 [![License][license-shield]](LICENSE)
 [![Codecov][codecov-shield]][codecov]
+[![Quality scale: Silver][quality-shield]][quality]
 [![Project Maintenance][maintenance-shield]][user_profile]
 
 Control your **HIQ home automation** from Home Assistant: lights, blinds,
@@ -307,6 +308,16 @@ first**. If the port is freed in another way, the integration takes it within
 
 For debug logs and reporting problems, see [DEBUGGING.md][debugging].
 
+## Removing the integration
+
+1. Go to **Settings → Devices & services → HIQ-Home**.
+2. Open the **⋮** menu of each controller entry and select **Delete**. Its
+   devices, entities and custom entities are removed. Nothing is changed in the
+   controller.
+3. To remove the files as well: installed from the Marketplace or HACS, open
+   **HIQ-Home** there and remove it. Installed manually, delete
+   `custom_components/hiq/`. Then restart Home Assistant.
+
 ## Tested devices
 
 | HIQ software | Controller                 | Connection                                     | Home Assistant |
@@ -347,6 +358,8 @@ The code template was taken from [@amosyuen](https://github.com/amosyuen)'s
 [integration]: https://my.home-assistant.io/redirect/integration/?domain=hiq
 [license-shield]: https://img.shields.io/github/license/killer0071234/ha-hiq.svg?style=for-the-badge
 [maintenance-shield]: https://img.shields.io/badge/maintainer-@killer0071234-blue.svg?style=for-the-badge
+[quality-shield]: https://img.shields.io/badge/quality%20scale-silver-c0c0c0.svg?style=for-the-badge
+[quality]: https://github.com/killer0071234/ha-hiq/blob/master/custom_components/hiq/quality_scale.yaml
 [releases-shield]: https://img.shields.io/github/release/killer0071234/ha-hiq.svg?style=for-the-badge
 [releases]: https://github.com/killer0071234/ha-hiq/releases
 [scgi-docker-shield]: https://img.shields.io/badge/dockerhub-cybroscgiserver-brightgreen.svg?style=for-the-badge
