@@ -129,7 +129,8 @@ Restructure into:
 9. **Removing the integration**.
 10. Tested devices, contributing, credits.
 
-Keep the `{% if not installed %}` HACS template block and all link references.
+Keep all link references. Use no `{% ... %}` template tags: neither HACS 2 nor
+the Marketplace renders them, they show as text.
 Remove unused link references (`exampleimg`). Use absolute GitHub URLs for
 links to `docs/entities.md` and `DEBUGGING.md`, because HACS renders the README
 outside the repository.
@@ -244,9 +245,8 @@ through setup and all options-flow steps in English and German.
   schemas or limits beyond the `write_tag` selector, any other
   `manifest.json` change (version, requirements), adding languages, adding
   images or screenshots.
-- **Never:** change entity `unique_id`s, service handlers or polling, remove the
-  `{% if not installed %}` block, delete or skip existing tests, add new
-  dependencies.
+- **Never:** change entity `unique_id`s, service handlers or polling, delete or
+  skip existing tests, add new dependencies.
 
 ## Success Criteria
 
