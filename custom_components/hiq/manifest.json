@@ -20,7 +20,7 @@
     "cybro"
   ],
   "requirements": [
-    "cybro==1.1.0"
+    "cybro==1.2.0"
   ],
   "version": "0.7.1"
 }

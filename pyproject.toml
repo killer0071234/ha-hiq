@@ -5,7 +5,6 @@ testpaths = ["tests"]
 addopts = "-p no:cacheprovider"
 filterwarnings = [
     # third party, not under our control
-    "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning:backoff",
 ]
 
 [tool.coverage.run]
