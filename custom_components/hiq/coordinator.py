@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import time
 from collections import deque
+from dataclasses import asdict
 from collections.abc import Callable, Iterable
+from typing import Any
 from cybro import Cybro
 from cybro import CybroDirect
 from cybro import CybroConnectionTimeoutError
@@ -384,6 +386,34 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
                 self._var_users[name] = users
             else:
                 self.data.remove_var(name)
+
+    def as_diagnostics(self) -> dict[str, Any]:
+        """Return the state of the connection and the polled values."""
+        data = self.data
+        plc_info = asdict(data.plc_info) if data and data.plc_info else None
+        if plc_info is not None:
+            # the whole allocation file and variable list are too long to share
+            plc_info["alc_file"] = f"{len(plc_info['alc_file'].splitlines())} lines"
+            plc_info["plc_vars"] = f"{len(plc_info['plc_vars'])} variables"
+        return {
+            "target": self._target,
+            "controller_ip": self._controller_ip,
+            "has_socket": self.has_socket,
+            "update_interval": self.update_interval.total_seconds()
+            if self.update_interval
+            else None,
+            "last_update_success": self.last_update_success,
+            "last_exception": repr(self.last_exception)
+            if self.last_exception
+            else None,
+            "server_info": asdict(data.server_info) if data else None,
+            "plc_info": plc_info,
+            "values": {
+                name: data.vars[name].value
+                for name in sorted(self._var_users)
+                if data and name in data.vars
+            },
+        }
 
     @property
     def via_device_info(self) -> dict[str, str | None]:
