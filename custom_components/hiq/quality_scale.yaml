@@ -78,10 +78,10 @@ rules:
   reconfiguration-flow: done
   repair-issues: done
   stale-devices:
-    status: todo
+    status: done
     comment: |
-      Devices of units removed from the controller program stay. Users can't
-      delete them either (no async_remove_config_entry_device).
+      Users can delete devices the controller program no longer has. They aren't
+      deleted on their own: a unit with general_error set is missing for a while.
 
   # Platinum
   async-dependency: done

@@ -291,6 +291,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HiqConfigEntry) -> bool:
         hw_version=DEVICE_HW_VERSION,
     )
     coordinator.device_id = controller.id
+    coordinator.provided_devices.update(controller.identifiers)
 
     # button events and faster states of a directly connected controller
     coordinator.async_setup_socket()
@@ -307,6 +308,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: HiqConfigEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
 
     return True
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: HiqConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Let users delete a device the controller program no longer has.
+
+    A unit can also be missing for a while (eg: general_error set), so its
+    devices aren't deleted on their own.
+    """
+    coordinator = getattr(entry, "runtime_data", None)
+    if coordinator is None:
+        # not loaded: unknown which devices the program has
+        return False
+    return not device.identifiers & coordinator.provided_devices
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: HiqConfigEntry) -> bool:
