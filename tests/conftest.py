@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import AsyncGenerator, Generator
 from unittest.mock import PropertyMock, patch
 
-import backoff._async
 import pytest
 from cybro.testing import FakeAbusController
 from homeassistant.core import HomeAssistant
@@ -27,20 +25,10 @@ def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
     """Enable loading the integration from custom_components."""
 
 
-class _NoSleepAsyncio:
-    """asyncio proxy without delays, used by backoff between retries."""
-
-    def __getattr__(self, name: str) -> object:
-        return getattr(asyncio, name)
-
-    async def sleep(self, *args: object) -> None:
-        """Do not wait between retries."""
-
-
 @pytest.fixture(autouse=True)
-def no_backoff_delay() -> Generator[None]:
+def no_retry_delay() -> Generator[None]:
     """Let cybro retry failed requests without waiting."""
-    with patch.object(backoff._async, "asyncio", _NoSleepAsyncio()):
+    with patch("cybro.cybro._retry_wait", return_value=0):
         yield
 
 
