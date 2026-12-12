@@ -4,7 +4,7 @@
 [![hacs][hacsbadge]][hacs]
 [![License][license-shield]](LICENSE)
 [![Codecov][codecov-shield]][codecov]
-[![Quality scale: Silver][quality-shield]][quality]
+[![Quality scale: Gold][quality-shield]][quality]
 [![Project Maintenance][maintenance-shield]][user_profile]
 
 Control your **HIQ home automation** from Home Assistant: lights, blinds,
@@ -423,7 +423,7 @@ The code template was taken from [@amosyuen](https://github.com/amosyuen)'s
 [integration]: https://my.home-assistant.io/redirect/integration/?domain=hiq
 [license-shield]: https://img.shields.io/github/license/killer0071234/ha-hiq.svg?style=for-the-badge
 [maintenance-shield]: https://img.shields.io/badge/maintainer-@killer0071234-blue.svg?style=for-the-badge
-[quality-shield]: https://img.shields.io/badge/quality%20scale-silver-c0c0c0.svg?style=for-the-badge
+[quality-shield]: https://img.shields.io/badge/quality%20scale-gold-d4af37.svg?style=for-the-badge
 [quality]: https://github.com/killer0071234/ha-hiq/blob/master/custom_components/hiq/quality_scale.yaml
 [releases-shield]: https://img.shields.io/github/release/killer0071234/ha-hiq.svg?style=for-the-badge
 [releases]: https://github.com/killer0071234/ha-hiq/releases
