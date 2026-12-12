@@ -19,7 +19,7 @@ from .const import SCENE_COUNT
 from .coordinator import HiqDataUpdateCoordinator
 from .models import HiqEntity
 
-# Only one write to the controller at a time
+# Updates come from the coordinator: this limits only entity updates, not actions
 PARALLEL_UPDATES = 1
 
 ATTR_ACTIVE = "active"

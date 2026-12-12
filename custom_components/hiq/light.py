@@ -36,7 +36,7 @@ from .coordinator import HiqDataUpdateCoordinator
 from .models import HiqEntity
 from .models import module_device_info
 
-# Only one write to the controller at a time
+# Updates come from the coordinator: this limits only entity updates, not actions
 PARALLEL_UPDATES = 1
 
 

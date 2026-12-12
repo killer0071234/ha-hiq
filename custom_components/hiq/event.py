@@ -25,7 +25,7 @@ from .light import is_general_error_ok
 from .models import HiqEntity
 from .models import module_device_info
 
-# Coordinator based, read only: updates are not limited
+# Updates come from the coordinator, nothing to limit
 PARALLEL_UPDATES = 0
 
 # first input number and number of modules, as in read_input() of the program
