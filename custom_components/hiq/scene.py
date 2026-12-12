@@ -112,5 +112,5 @@ class HiqScene(HiqEntity, Scene):
         """Activate the scene."""
         tag = f"c{self.coordinator.cybro.nad}.global_scene_request"
         LOGGER.debug("Activate scene %s -> %s", self._index, tag)
-        await self.coordinator.cybro.write_var(tag, str(self._index))
+        await self.coordinator.async_write_var(tag, str(self._index))
         await self.coordinator.async_refresh()

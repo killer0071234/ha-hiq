@@ -19,6 +19,7 @@ from cybro.abus import SocketMessage
 from cybro.abus.frame import Direction
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.const import CONF_HOST
 from homeassistant.const import CONF_IP_ADDRESS
@@ -171,12 +172,19 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
             )
         except CybroConnectionTimeoutError as error:
             raise UpdateFailed(
-                f"Could not connect to {self._target}: {error}"
+                translation_domain=DOMAIN,
+                translation_key="cannot_connect",
+                translation_placeholders={"target": self._target, "error": str(error)},
             ) from error
         except AbusResponseError as error:
             if error.direction != Direction.DENIED:
                 raise UpdateFailed(
-                    f"Invalid response from {self._target}: {error}"
+                    translation_domain=DOMAIN,
+                    translation_key="invalid_response",
+                    translation_placeholders={
+                        "target": self._target,
+                        "error": str(error),
+                    },
                 ) from error
             # wrong or missing A-bus password: Home Assistant asks for it
             raise ConfigEntryAuthFailed(
@@ -186,7 +194,9 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
             ) from error
         except CybroError as error:
             raise UpdateFailed(
-                f"Invalid response from {self._target}: {error}"
+                translation_domain=DOMAIN,
+                translation_key="invalid_response",
+                translation_placeholders={"target": self._target, "error": str(error)},
             ) from error
 
         if isinstance(self.cybro, CybroDirect):
@@ -430,6 +440,31 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
                 if data and name in data.vars
             },
         }
+
+    async def async_write_var(self, name: str, value: str) -> None:
+        """Write a variable, raise a translated error if the controller fails."""
+        try:
+            await self.cybro.write_var(name, value)
+        except CybroError as error:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="write_failed",
+                translation_placeholders={"variable": name, "error": str(error)},
+            ) from error
+
+    async def async_write_vars(self, values: dict[str, str]) -> None:
+        """Write variables in one request, raise a translated error on failure."""
+        try:
+            await self.cybro.request(values)
+        except CybroError as error:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="write_failed",
+                translation_placeholders={
+                    "variable": ", ".join(values),
+                    "error": str(error),
+                },
+            ) from error
 
     @property
     def via_device_info(self) -> dict[str, str | None]:

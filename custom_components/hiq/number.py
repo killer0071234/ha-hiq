@@ -397,7 +397,7 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
         if self._write_tags:
             tags = self._write_tags(new_val)
             LOGGER.debug("write value: %s -> %s", self._var, tags)
-            await self.coordinator.cybro.request(tags)
+            await self.coordinator.async_write_vars(tags)
         elif self._var_write_req:
             LOGGER.debug(
                 "write value: %s -> %s (+%s)",
@@ -405,7 +405,7 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
                 new_val,
                 self._var_write_req,
             )
-            await self.coordinator.cybro.request(
+            await self.coordinator.async_write_vars(
                 {
                     self._var: str(new_val),
                     self._var_write_req: "1",
@@ -413,5 +413,5 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
             )
         else:
             LOGGER.debug("write value: %s -> %s", self._var, new_val)
-            await self.coordinator.cybro.write_var(self._var, new_val)
+            await self.coordinator.async_write_var(self._var, new_val)
         await self.coordinator.async_refresh()

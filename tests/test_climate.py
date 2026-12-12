@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
+from cybro import CybroError
 from homeassistant.components.climate import (
     ClimateEntityFeature,
     HVACAction,
@@ -229,6 +232,31 @@ async def test_set_temperature_eco(
         (f"{TH}_setpoint_idle", "175"),
         (f"{TH}_config2_req", "1"),
     ]
+
+
+async def test_set_temperature_write_failed(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test a failed setpoint write raises a translated error."""
+    with (
+        patch.object(
+            init_integration.runtime_data.cybro,
+            "request",
+            side_effect=CybroError("timeout"),
+        ),
+        pytest.raises(HomeAssistantError) as error,
+    ):
+        await call_service(
+            hass, "climate", "set_temperature", THERMOSTAT, temperature=21
+        )
+
+    assert error.value.translation_key == "write_failed"
+    assert error.value.translation_placeholders == {
+        "variable": f"{TH}_setpoint",
+        "error": "timeout",
+    }
 
 
 async def test_set_temperature_range_not_supported(

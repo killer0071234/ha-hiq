@@ -297,28 +297,28 @@ class HiqUpdateLight(HiqEntity, LightEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn off the light."""
-        await self.coordinator.cybro.write_var(self.unique_id, "0")
+        await self.coordinator.async_write_var(self.unique_id, "0")
         await self.coordinator.async_refresh()
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on the light."""
         LOGGER.debug("Light '%s' -> %s", self._attr_unique_id, kwargs)
         if ATTR_BRIGHTNESS in kwargs:
-            await self.coordinator.cybro.write_var(
+            await self.coordinator.async_write_var(
                 self._dimming_out,
                 str(max(1, (int(kwargs[ATTR_BRIGHTNESS]) * 100 + 127) // 255)),
             )
         if ATTR_HS_COLOR in kwargs:
             hue, sat = kwargs[ATTR_HS_COLOR]
-            await self.coordinator.cybro.write_var(
+            await self.coordinator.async_write_var(
                 self._rgb_hue_out, str(int(int(hue) / 3.6))
             )
-            await self.coordinator.cybro.write_var(self._rgb_sat_out, str(int(sat)))
+            await self.coordinator.async_write_var(self._rgb_sat_out, str(int(sat)))
         if not kwargs:
             if self._dimming_out is None:
-                await self.coordinator.cybro.write_var(self.unique_id, "1")
+                await self.coordinator.async_write_var(self.unique_id, "1")
             else:
-                await self.coordinator.cybro.write_var(self._dimming_out, "100")
+                await self.coordinator.async_write_var(self._dimming_out, "100")
         await self.coordinator.async_refresh()
 
     @property
@@ -449,7 +449,7 @@ class HiqColorChannelLight(HiqUpdateLight, RestoreEntity):
             tags[f"{self._module}_rgb_hue"] = str(round(min(100, max(0, percent))))
         tags[f"{self._module}_rgb_req"] = "1"
         LOGGER.debug("Light '%s' color -> %s", self._attr_unique_id, tags)
-        await self.coordinator.cybro.request(tags)
+        await self.coordinator.async_write_vars(tags)
         if hs_color is not None:
             self._hs = (float(hs_color[0]), float(hs_color[1]))
         else:

@@ -6,9 +6,10 @@ from unittest.mock import patch
 
 import pytest
 import voluptuous as vol
+from cybro import CybroError
 from homeassistant.config_entries import SOURCE_IGNORE
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -95,6 +96,30 @@ async def test_write_tag_by_device(
     )
 
     assert controller.writes == [("c1000.lc00_qx00", "0")]
+
+
+async def test_write_tag_failed(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test a failed write of the action raises a translated error."""
+    with (
+        patch.object(
+            init_integration.runtime_data.cybro,
+            "write_var",
+            side_effect=CybroError("timeout"),
+        ),
+        pytest.raises(HomeAssistantError) as error,
+    ):
+        await hass.services.async_call(
+            DOMAIN,
+            "write_tag",
+            {"entity_id": [LIGHT], "tag": "lc00_qx00", "value": "0"},
+            blocking=True,
+        )
+
+    assert error.value.translation_key == "write_failed"
 
 
 async def test_write_tag_with_ignored_entry(
