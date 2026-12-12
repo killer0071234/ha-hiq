@@ -23,6 +23,17 @@ logger:
     cybro: debug
 ```
 
+## Diagnostics
+
+Attach the diagnostics to a bug report: they show the connection, the
+controller and the values the entities read.
+
+1. Go to **Settings → Devices & services → HIQ-Home**.
+2. Open the **⋮** menu of the entry and select **Download diagnostics**.
+
+The A-bus password and the persons of the presence signal are replaced by
+`**REDACTED**`. IP addresses and the custom entities are included.
+
 ## Additional Debugging
 
 If the debug logs show that a call is failing because of one of the following reasons:
