@@ -73,7 +73,7 @@ async def test_learned_ip_not_taken(
     """Test a frame doesn't move an entry without static IP, cybro finds it."""
     entry = direct_entry(ip_address=None)
     await _setup(hass, entry)
-    client = hass.data[DOMAIN][entry.entry_id].cybro.client
+    client = entry.runtime_data.cybro.client
     assert client.ip == "127.0.0.1"
     moved = await start_hiq_controller(NAD, host="127.0.0.2", port=0)
     addr = async_current_transport(hass).local_addr

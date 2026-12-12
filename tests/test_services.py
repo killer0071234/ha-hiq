@@ -245,8 +245,8 @@ async def test_writes_through_targeted_controller(
 ) -> None:
     """Test each controller is written through its own connection."""
     second = await add_controller(hass, controller, 1001)
-    first_cybro = hass.data[DOMAIN][init_integration.entry_id].cybro
-    second_cybro = hass.data[DOMAIN][second.entry_id].cybro
+    first_cybro = init_integration.runtime_data.cybro
+    second_cybro = second.runtime_data.cybro
 
     with (
         patch.object(first_cybro, "write_var", wraps=first_cybro.write_var) as first,

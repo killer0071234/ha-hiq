@@ -38,12 +38,12 @@ from .const import CONF_MIN
 from .const import CONF_SCALE
 from .const import CONF_STEP
 from .const import CONF_TAG
-from .const import DOMAIN
 from .const import LOGGER
+from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
 from .coordinator import is_real_variable
 from .light import is_general_error_ok
-from .models import HiqEntity
+from .entity import HiqEntity
 from .models import custom_device_info
 from .models import thermostat_device_info
 from .models import hvac_device_info
@@ -54,11 +54,11 @@ from .parameters import output_device_info
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HiqConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up HIQ-Home numbers based on a config entry."""
-    coordinator: HiqDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     th_tags = add_th_tags(
         coordinator,

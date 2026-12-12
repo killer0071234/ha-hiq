@@ -5,7 +5,6 @@ from __future__ import annotations
 from re import search
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.components.climate import (
@@ -26,15 +25,15 @@ from homeassistant.const import (
 )
 
 from .const import (
-    DOMAIN,
     ATTR_FLOOR_TEMP,
     ATTR_SETPOINT_IDLE,
     ATTR_SETPOINT_ACTIVE,
     ATTR_FAN_OPTIONS,
     ATTR_SETPOINT_OFFSET,
 )
+from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
-from .models import HiqEntity
+from .entity import HiqEntity
 from .models import thermostat_device_info
 from .light import is_general_error_ok
 from . import get_write_req_th
@@ -73,12 +72,12 @@ CYBRO_TO_HA_HVAC_ACTION_HEAT_MAP = {
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HiqConfigEntry,
     async_add_entities: AddEntitiesCallback,
     variable_name: str = "",
 ) -> None:
     """Set up a HIQ climate device based on a config entry."""
-    coordinator: HiqDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     thermostats = find_thermostats(
         coordinator,

@@ -46,7 +46,6 @@ from homeassistant.const import CONF_UNIQUE_ID
 from homeassistant.const import CONF_UNIT_OF_MEASUREMENT
 from homeassistant.const import CONF_VALUE_TEMPLATE
 from homeassistant.core import HomeAssistant
-from homeassistant.core import async_get_hass
 from homeassistant.core import callback
 from homeassistant.exceptions import TemplateError
 from homeassistant.data_entry_flow import AbortFlow
@@ -97,6 +96,7 @@ from .const import DOMAIN
 from .const import LOGGER
 from .coordinator import alc_variables
 from .coordinator import is_real_variable
+from .coordinator import loaded_coordinator
 from .discovery import CONF_VERSION
 from .discovery import async_discovery_data
 from .listener import async_ip_seen
@@ -149,8 +149,7 @@ def _array_sizes(handler: SchemaCommonFlowHandler) -> dict[str, int]:
 
 def _alc_file(handler: SchemaCommonFlowHandler) -> str | None:
     """Return the allocation file of the controller."""
-    hass = async_get_hass()
-    coordinator = hass.data[DOMAIN][handler.parent_handler.config_entry.entry_id]
+    coordinator = handler.parent_handler.config_entry.runtime_data
     return coordinator.data.plc_info.alc_file
 
 
@@ -160,9 +159,7 @@ def _tag_selector(handler: SchemaCommonFlowHandler) -> SelectSelector:
     An array is listed once with its range, eg: scene_status[0..31]; its
     element is chosen with the array index field.
     """
-    hass = async_get_hass()
-
-    coordinator = hass.data.get(DOMAIN)[handler.parent_handler.config_entry.entry_id]
+    coordinator = handler.parent_handler.config_entry.runtime_data
     var_prefix = f"c{handler.options.get(CONF_ADDRESS)}."
     sizes = _array_sizes(handler)
 
@@ -944,7 +941,7 @@ def ws_start_preview(
     except UnknownFlow:
         connection.send_error(msg["id"], "flow_not_found", "Flow not found")
         return
-    coordinator = hass.data[DOMAIN].get(flow["handler"])
+    coordinator = loaded_coordinator(hass, flow["handler"])
     user_input: dict[str, Any] = msg["user_input"]
     tag = user_input.get(CONF_TAG) or flow["context"].get(PREVIEW_TAG)
     index = user_input.get(CONF_ARRAY_INDEX)

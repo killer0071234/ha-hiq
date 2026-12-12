@@ -25,11 +25,11 @@ from . import get_write_req_th
 from .const import ATTR_DESCRIPTION
 from .const import ATTR_VARIABLE
 from .const import CONF_TAG
-from .const import DOMAIN
 from .const import LOGGER
+from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
-from .models import HiqEntity
+from .entity import HiqEntity
 from .models import custom_device_info
 from .models import thermostat_device_info
 from .models import hvac_device_info
@@ -85,11 +85,11 @@ HA_TO_CYBRO_FAN_LIMIT_MAP = {
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HiqConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up HIQ-Home select based on a config entry."""
-    coordinator: HiqDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     th_tags = add_th_tags(
         coordinator,

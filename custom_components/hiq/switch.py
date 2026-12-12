@@ -9,7 +9,6 @@ from re import sub
 from cybro import VarType
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.components.switch import SwitchEntityDescription
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
@@ -18,22 +17,22 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import get_write_req_th
 from .const import ATTR_DESCRIPTION
 from .const import ATTR_VARIABLE
-from .const import DOMAIN
 from .const import LOGGER
+from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
-from .models import HiqEntity
+from .entity import HiqEntity
 from .models import thermostat_device_info
 from .models import hvac_device_info
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HiqConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up HIQ-Home switch based on a config entry."""
-    coordinator: HiqDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     th_tags = add_th_tags(
         coordinator,

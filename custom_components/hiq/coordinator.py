@@ -72,10 +72,22 @@ def is_real_variable(alc_file: str | None, tag: str) -> bool:
     return variable is not None and variable[1] == "real"
 
 
+# The coordinator of a loaded entry is its runtime data, removed on unload
+type HiqConfigEntry = ConfigEntry[HiqDataUpdateCoordinator]
+
+
+def loaded_coordinator(
+    hass: HomeAssistant, entry_id: str
+) -> HiqDataUpdateCoordinator | None:
+    """Return the coordinator of a loaded entry, None if it isn't loaded."""
+    entry = hass.config_entries.async_get_entry(entry_id)
+    return getattr(entry, "runtime_data", None)
+
+
 class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
     """Class to manage fetching HIQ-Home device data (scgi server or direct)."""
 
-    config_entry: ConfigEntry
+    config_entry: HiqConfigEntry
     unique_id: str
 
     def __init__(

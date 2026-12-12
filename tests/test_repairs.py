@@ -193,7 +193,7 @@ async def test_fix_stops_app_and_reconnects(
     assert entry.state is ConfigEntryState.LOADED
     assert async_current_transport(hass) is not fallback
     assert async_current_transport(hass).local_addr[1] == transport.LOCAL_PORT
-    assert hass.data[DOMAIN][entry.entry_id].last_update_success
+    assert entry.runtime_data.last_update_success
 
 
 async def test_fix_lists_scgi_entries(

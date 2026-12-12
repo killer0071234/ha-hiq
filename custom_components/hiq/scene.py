@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.scene import Scene
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -16,19 +15,20 @@ from .const import LOGGER
 from .const import MANUFACTURER
 from .const import MANUFACTURER_URL
 from .const import SCENE_COUNT
+from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
-from .models import HiqEntity
+from .entity import HiqEntity
 
 ATTR_ACTIVE = "active"
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HiqConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up HIQ-Home scenes based on a config entry."""
-    coordinator: HiqDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     scenes = find_scenes(coordinator)
     if scenes is not None:

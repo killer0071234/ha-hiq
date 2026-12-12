@@ -33,13 +33,13 @@ from .const import CONF_TAG
 from .const import DEVICE_DESCRIPTION
 from .const import DEVICE_HW_VERSION
 from .const import DEVICE_SW_VERSION
-from .const import DOMAIN
 from .const import MANUFACTURER
 from .const import LOGGER
 from .const import MANUFACTURER_URL
+from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
-from .models import HiqEntity
+from .entity import HiqEntity
 from .models import controller_identifier
 from .models import custom_device_info
 from .models import thermostat_device_info
@@ -72,12 +72,12 @@ SYSTEM_INDICATORS = {
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HiqConfigEntry,
     async_add_entities: AddEntitiesCallback,
     variable_name: str = "",
 ) -> None:
     """Set up a HIQ binary sensor based on a config entry."""
-    coordinator: HiqDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     sys_tags = add_system_tags(
         coordinator,

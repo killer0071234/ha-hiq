@@ -13,7 +13,6 @@ from homeassistant.components.light import ColorMode
 from homeassistant.components.light import LightEntity
 from homeassistant.components.light import LightEntityDescription
 from homeassistant.components.light import filter_supported_color_modes
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.core import callback
 from homeassistant.helpers.entity import DeviceInfo
@@ -32,18 +31,19 @@ from .const import DOMAIN
 from .const import LOGGER
 from .const import MANUFACTURER
 from .const import MANUFACTURER_URL
+from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
-from .models import HiqEntity
+from .entity import HiqEntity
 from .models import module_device_info
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HiqConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up HIQ-Home light based on a config entry."""
-    coordinator: HiqDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     lights = find_on_off_lights(
         coordinator,

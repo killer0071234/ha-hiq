@@ -6,7 +6,6 @@ from re import search
 
 from homeassistant.components.event import EventDeviceClass
 from homeassistant.components.event import EventEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.core import callback
 from homeassistant.helpers.entity import DeviceInfo
@@ -20,9 +19,10 @@ from .const import DOMAIN
 from .const import INPUT_EVENT_TYPES
 from .const import MANUFACTURER
 from .const import MANUFACTURER_URL
+from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
-from .models import HiqEntity
+from .entity import HiqEntity
 from .models import module_device_info
 
 # first input number and number of modules, as in read_input() of the program
@@ -31,11 +31,11 @@ INPUT_MODULES = {"lc": (0, 8), "ld": (100, 4)}
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HiqConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up HIQ-Home button inputs based on a config entry."""
-    coordinator: HiqDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     # the events only come with socket 1
     if coordinator.has_socket:
         async_add_entities(find_button_inputs(coordinator))

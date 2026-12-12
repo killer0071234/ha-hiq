@@ -102,7 +102,7 @@ async def coordinator(
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    coordinator: HiqDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: HiqDataUpdateCoordinator = entry.runtime_data
     # entities add their tags while they are set up, poll once more to read them
     await coordinator.async_refresh()
     await hass.async_block_till_done()
