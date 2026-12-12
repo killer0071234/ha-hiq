@@ -175,7 +175,9 @@ async def _async_ping(
 
 
 @callback
-def async_frame_received(hass: HomeAssistant, frame: Frame, addr: tuple) -> None:
+def async_frame_received(
+    hass: HomeAssistant, frame: Frame, addr: tuple[str, int]
+) -> None:
     """Handle a frame that answers no request of the integration."""
     # push, socket and broadcast frames; requests of other A-bus masters (scgi
     # servers) and their answers don't tell where the controller is

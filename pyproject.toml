@@ -7,6 +7,35 @@ filterwarnings = [
     # third party, not under our control
 ]
 
+[tool.mypy]
+python_version = "3.14"
+packages = ["custom_components.hiq"]
+strict = true
+warn_unreachable = true
+
+# Home Assistant re-exports names such as ColorMode or DeviceInfo from its
+# packages, like core integrations import them; its own mypy setup allows that.
+[[tool.mypy.overrides]]
+module = "homeassistant.*"
+implicit_reexport = true
+
+# Not typed yet, one module after the other is taken off this list
+[[tool.mypy.overrides]]
+module = [
+    "custom_components.hiq.binary_sensor",
+    "custom_components.hiq.button",
+    "custom_components.hiq.climate",
+    "custom_components.hiq.config_flow",
+    "custom_components.hiq.cover",
+    "custom_components.hiq.light",
+    "custom_components.hiq.number",
+    "custom_components.hiq.select",
+    "custom_components.hiq.sensor",
+    "custom_components.hiq.switch",
+    "custom_components.hiq.weather",
+]
+ignore_errors = true
+
 [tool.coverage.run]
 source = ["custom_components"]
 

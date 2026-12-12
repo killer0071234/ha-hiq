@@ -11,7 +11,7 @@ from re import search
 from re import sub
 from typing import Any
 
-import voluptuous as vol
+import probatio as vol
 from cybro import VarType
 from homeassistant.components.sensor import CONF_STATE_CLASS
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
@@ -212,7 +212,7 @@ def add_system_tags(
         )
     )
     # find different plc diagnostic vars
-    for key in coordinator.data.plc_info.plc_vars:
+    for key in coordinator.plc_vars:
         if var_prefix not in key:
             continue
         val_fact = 1.0
@@ -296,7 +296,7 @@ def find_temperatures(
         **coordinator.via_device_info,
     )
 
-    for key in coordinator.data.plc_info.plc_vars:
+    for key in coordinator.plc_vars:
         if not (".op" in key or ".ts" in key or ".fc" in key):
             continue
         if not is_general_error_ok(coordinator, key):
@@ -375,7 +375,7 @@ def find_power_meter(
         hw_version=DEVICE_HW_VERSION,
         **coordinator.via_device_info,
     )
-    for key in coordinator.data.plc_info.plc_vars:
+    for key in coordinator.plc_vars:
         if var_prefix not in key:
             continue
         if "_power" in key:
@@ -555,7 +555,7 @@ def add_th_tags(
     res: list[HiqSensorEntity] = []
 
     # find different thermostat vars
-    for key in coordinator.data.plc_info.plc_vars:
+    for key in coordinator.plc_vars:
         # identifier is cNAD.thNR
         grp = search(r"c\d+\.th\d+", key)
         if not grp or not key.startswith(f"{grp.group()}_"):
@@ -605,7 +605,7 @@ def add_hvac_tags(
         return value.value == "1"
 
     # find different hvac related vars
-    for key in coordinator.data.plc_info.plc_vars:
+    for key in coordinator.plc_vars:
         # identifier is cNAD
         grp = search(r"c\d+", key)
         if not grp or not key.startswith(f"{grp.group()}."):

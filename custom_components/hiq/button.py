@@ -71,12 +71,12 @@ def add_hvac_tags(
     res: list[HiqButtonEntity] = []
 
     # find all thermostats, identifier is cNAD.thNR
-    thermostats = unique_matches(r"c\d+\.th\d+", coordinator.data.plc_info.plc_vars)
+    thermostats = unique_matches(r"c\d+\.th\d+", coordinator.plc_vars)
     if len(thermostats) == 0:
         return None
 
     # find all hvac tags
-    hvacs = unique_matches(r"c\d+\.hvac_.*", coordinator.data.plc_info.plc_vars)
+    hvacs = unique_matches(r"c\d+\.hvac_.*", coordinator.plc_vars)
     if len(hvacs) == 0:
         return None
 
@@ -105,7 +105,7 @@ def add_hvac_tags(
             ("options_back_req", "config1_read_req"),
         ):
             key = f"{thermostat}_{suffix}"
-            if key in coordinator.data.plc_info.plc_vars:
+            if key in coordinator.plc_vars:
                 res.append(
                     HiqButtonEntity(
                         coordinator=coordinator,

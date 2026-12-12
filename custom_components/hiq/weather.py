@@ -41,10 +41,7 @@ async def async_setup_entry(
 
     var_prefix = f"c{coordinator.data.plc_info.nad}.weather_"
     # search for any weather station var
-    if not any(
-        f"{var_prefix}{name}" in coordinator.data.plc_info.plc_vars
-        for name in WEATHER_VARS
-    ):
+    if not any(f"{var_prefix}{name}" in coordinator.plc_vars for name in WEATHER_VARS):
         return
 
     dev_info = DeviceInfo(
@@ -84,7 +81,7 @@ class HiqWeatherEntity(HiqEntity, WeatherEntity):
         self._attr_unique_id = var_prefix
         self._attr_device_info = device
         for name in WEATHER_VARS:
-            if f"{var_prefix}{name}" in coordinator.data.plc_info.plc_vars:
+            if f"{var_prefix}{name}" in coordinator.plc_vars:
                 self.poll_var(f"{var_prefix}{name}", VarType.INT)
 
     @property

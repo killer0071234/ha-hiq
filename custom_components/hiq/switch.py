@@ -87,7 +87,7 @@ def add_th_tags(
     res: list[HiqSwitchEntity] = []
 
     # find different thermostat vars
-    for key in coordinator.data.plc_info.plc_vars:
+    for key in coordinator.plc_vars:
         # identifier is cNAD.thNR
         grp = search(r"c\d+\.th\d+", key)
         if not grp or not key.startswith(f"{grp.group()}_"):
@@ -124,7 +124,7 @@ def add_hvac_tags(
     res: list[HiqSwitchEntity] = []
 
     # find different hvac related vars
-    for key in coordinator.data.plc_info.plc_vars:
+    for key in coordinator.plc_vars:
         # identifier is cNAD
         grp = search(r"c\d+", key)
         if not grp or not key.startswith(f"{grp.group()}."):

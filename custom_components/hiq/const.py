@@ -137,7 +137,7 @@ HIQ_SOCKET = SocketDef(
 SOCKET_INPUT_EVENT = 0
 # standard button event types, in the order of the socket (0 short press,
 # 1 short release, 2 long press, 3 long release), for the button triggers
-INPUT_EVENT_TYPES = [
+INPUT_EVENT_TYPES: list[str] = [
     ButtonEventType.PRESS_START,
     ButtonEventType.PRESS_END,
     ButtonEventType.LONG_PRESS_START,

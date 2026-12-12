@@ -30,7 +30,7 @@ def _module_value(coordinator: HiqDataUpdateCoordinator, var: str) -> int | None
 
 def module_device_info(
     coordinator: HiqDataUpdateCoordinator, module: str
-) -> dict[str, str]:
+) -> DeviceInfo:
     """Return model and sw_version of an expansion module (eg: c1000.lc00).
 
     Empty if the module reports neither card id nor firmware (eg: older
@@ -39,7 +39,7 @@ def module_device_info(
     card_id = _module_value(coordinator, f"{module}_iex_card_id")
     firmware = _module_value(coordinator, f"{module}_firmware_version")
     if card_id is None and firmware is None:
-        return {}
+        return DeviceInfo()
     model = DEVICE_UNKNOWN
     if card_id is not None:
         model = IEX_CARD_MODELS.get(card_id, f"card {card_id}")
@@ -50,7 +50,7 @@ def module_device_info(
             f"{firmware // 1000}.{firmware // 100 % 10}"
             f".{firmware // 10 % 10}.{firmware % 10}"
         )
-    return {"model": model, "sw_version": sw_version}
+    return DeviceInfo(model=model, sw_version=sw_version)
 
 
 def controller_identifier(nad: int) -> tuple[str, str]:
@@ -62,34 +62,37 @@ def thermostat_device_info(
     coordinator: HiqDataUpdateCoordinator, th_prefix: str
 ) -> DeviceInfo:
     """Return the device info of a thermostat, eg: c1000.th00."""
-    versions = {"model": DEVICE_DESCRIPTION, "sw_version": DEVICE_SW_VERSION}
-    return DeviceInfo(
+    info = DeviceInfo(
         identifiers={(DOMAIN, f"{th_prefix} thermostat")},
         manufacturer=MANUFACTURER,
         name=f"{th_prefix} thermostat",
         suggested_area=AREA_CLIMATE,
         configuration_url=MANUFACTURER_URL,
         hw_version=DEVICE_HW_VERSION,
-        **(versions | module_device_info(coordinator, th_prefix)),
-        **coordinator.via_device_info,
+        model=DEVICE_DESCRIPTION,
+        sw_version=DEVICE_SW_VERSION,
     )
+    info.update(module_device_info(coordinator, th_prefix))
+    info.update(coordinator.via_device_info)
+    return info
 
 
 def hvac_device_info(coordinator: HiqDataUpdateCoordinator, prefix: str) -> DeviceInfo:
     """Return the device info of the global hvac settings, eg: c1000."""
-    return DeviceInfo(
+    info = DeviceInfo(
         identifiers={(DOMAIN, f"{prefix} HVAC")},
         manufacturer=MANUFACTURER,
         name=f"{prefix} HVAC",
         suggested_area=AREA_CLIMATE,
-        **coordinator.via_device_info,
     )
+    info.update(coordinator.via_device_info)
+    return info
 
 
 def custom_device_info(coordinator: HiqDataUpdateCoordinator) -> DeviceInfo:
     """Return the device info of the user defined entities, eg: c1000 custom."""
     return DeviceInfo(
-        identifiers={(DOMAIN, f"{coordinator.data.plc_info.nad} custom")},
+        identifiers={(DOMAIN, f"{coordinator.cybro.nad} custom")},
         manufacturer=MANUFACTURER,
         name=f"c{coordinator.cybro.nad} custom",
         model=DEVICE_DESCRIPTION,
