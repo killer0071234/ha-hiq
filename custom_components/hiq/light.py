@@ -231,7 +231,6 @@ class HiqUpdateLight(HiqEntity, LightEntity):
         coordinator: HiqDataUpdateCoordinator,
         entity_description: HiqLightEntityDescription | None = None,
         unique_id: str | None = None,
-        attr_icon="mdi:lightbulb",
         dev_info: DeviceInfo = None,
         dimming_out: str | None = None,
         rgb_hue_out: str | None = None,
@@ -244,7 +243,6 @@ class HiqUpdateLight(HiqEntity, LightEntity):
         self._dimming_out = dimming_out
         self._rgb_hue_out = rgb_hue_out
         self._rgb_sat_out = rgb_sat_out
-        self._attr_icon = attr_icon
         self._attr_device_info = dev_info
         LOGGER.debug(self._attr_unique_id)
         self.poll_var(self._attr_unique_id)

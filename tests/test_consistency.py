@@ -372,3 +372,20 @@ def test_platform_sets_parallel_updates(platform: str) -> None:
     module = importlib.import_module(f"custom_components.hiq.{platform}")
 
     assert isinstance(getattr(module, "PARALLEL_UPDATES", None), int)
+
+
+async def test_entities_have_no_fixed_icon(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Test icons come from icon translations, not the code (quality scale)."""
+    entries = er.async_entries_for_config_entry(
+        er.async_get(hass), init_integration.entry_id
+    )
+    assert entries
+
+    with_icon = sorted(
+        e.entity_id
+        for e in entries
+        if (state := hass.states.get(e.entity_id)) and "icon" in state.attributes
+    )
+    assert with_icon == []
