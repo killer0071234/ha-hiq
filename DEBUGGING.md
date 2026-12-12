@@ -53,8 +53,11 @@ If a controller doesn't answer (`no answer from cXXXX`):
   address.
 - A firewall between Home Assistant and the controller must let UDP port
   8442 through, in both directions.
-- If the controller refuses the requests, the A-bus password of the entry is
-  wrong (or missing).
+- If the controller refuses the requests with `DENIED` (debug log:
+  `cXXXX answered DENIED`), the A-bus password of the entry is wrong or
+  missing. Home Assistant then asks for it under **Settings → Devices &
+  services**. Other answers, such as `NOT_READY` or `NO_PROG`, are not about
+  the password: check the controller and its program.
 
 The debug log shows `cXXXX sent a socket from <ip>` for every socket frame
 of a configured controller. If there are none although the controller sends

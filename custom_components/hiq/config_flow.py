@@ -1124,6 +1124,39 @@ class HiqFlowHandler(ConfigFlow, domain=DOMAIN):
             "reconfigure_scgi", DATA_SCHEMA_PLC, _scgi_options, user_input
         )
 
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """Ask for the A-bus password the controller refused."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Check the new A-bus password and reload the entry with it."""
+        entry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            options = {
+                key: value
+                for key, value in entry.options.items()
+                if key != CONF_PASSWORD
+            }
+            if (password := user_input.get(CONF_PASSWORD)) is not None:
+                options[CONF_PASSWORD] = int(password)
+            try:
+                await _async_check_direct(self.hass, options, self.flow_id)
+            except ControllerError as err:
+                errors["base"] = err.error
+            else:
+                return self.async_update_reload_and_abort(entry, options=options)
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=DATA_SCHEMA_DISCOVERED,
+            errors=errors,
+            description_placeholders={"nad": str(entry.options[CONF_ADDRESS])},
+        )
+
     async def async_step_dhcp(
         self, discovery_info: DhcpServiceInfo
     ) -> ConfigFlowResult:
