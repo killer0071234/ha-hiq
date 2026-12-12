@@ -60,3 +60,18 @@ async def test_diagnostics(
     assert coordinator["values"]
     assert all(name.startswith(f"c{NAD}.") for name in coordinator["values"])
     assert "1234" not in str(diagnostics)
+
+
+async def test_diagnostics_without_allocation_file(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test a controller without allocation file (eg: no program) is reported."""
+    init_integration.runtime_data.data.plc_info.alc_file = None
+
+    diagnostics = await get_diagnostics_for_config_entry(
+        hass, hass_client, init_integration
+    )
+
+    assert diagnostics["coordinator"]["plc_info"]["alc_file"] == "0 lines"
