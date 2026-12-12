@@ -38,4 +38,43 @@ jobs:
           run: python3 -m pip install -r requirements_test.txt
 
         - name: "Run tests"
-          run: python3 -m pytest --cov --cov-report=term --cov-fail-under=95
+          run: python3 -m pytest --cov --cov-report=term --cov-report=xml --cov-fail-under=95
+
+        - name: "Keep the coverage report"
+          if: ${{ !cancelled() }}
+          uses: actions/upload-artifact@v7.0.2
+          with:
+            name: coverage
+            path: coverage.xml
+            if-no-files-found: ignore
+            retention-days: 7
+
+  codecov:
+    name: "Codecov"
+    needs: pytest
+    if: ${{ !cancelled() }}
+    runs-on: "ubuntu-latest"
+    # Only this job may request the OIDC token for Codecov; it runs no project code
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+        - name: "Checkout the repository"
+          uses: "actions/checkout@v7"
+          with:
+            persist-credentials: false
+
+        - name: "Get the coverage report"
+          # Missing when the tests broke off before writing it
+          continue-on-error: true
+          uses: actions/download-artifact@v8.0.2
+          with:
+            name: coverage
+
+        - name: "Upload coverage to Codecov"
+          if: ${{ hashFiles('coverage.xml') != '' }}
+          uses: codecov/codecov-action@v7.1.1
+          with:
+            files: coverage.xml
+            use_oidc: true
+            fail_ci_if_error: false

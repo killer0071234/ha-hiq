@@ -3,6 +3,7 @@
 [![GitHub Release][releases-shield]][releases]
 [![hacs][hacsbadge]][hacs]
 [![License][license-shield]](LICENSE)
+[![Codecov][codecov-shield]][codecov]
 [![Project Maintenance][maintenance-shield]][user_profile]
 
 Control your **HIQ home automation** from Home Assistant: lights, blinds,
@@ -331,6 +332,8 @@ The code template was taken from [@amosyuen](https://github.com/amosyuen)'s
 
 [addon-badge]: https://my.home-assistant.io/badges/supervisor_addon.svg
 [addon]: https://my.home-assistant.io/redirect/supervisor_addon/?addon=85493909_cybroscgiserver&repository_url=https%3A%2F%2Fgithub.com%2Fkiller0071234%2Fha-addon-repository
+[codecov-shield]: https://img.shields.io/codecov/c/github/killer0071234/ha-hiq/master.svg?style=for-the-badge
+[codecov]: https://app.codecov.io/gh/killer0071234/ha-hiq
 [config-flow-badge]: https://my.home-assistant.io/badges/config_flow_start.svg
 [config-flow]: https://my.home-assistant.io/redirect/config_flow_start/?domain=hiq
 [debugging]: https://github.com/killer0071234/ha-hiq/blob/master/DEBUGGING.md
