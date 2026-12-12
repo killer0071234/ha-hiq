@@ -51,6 +51,16 @@ class HiqEntity(CoordinatorEntity):
 
     @property
     def device_info(self):
+        """Return device information, and note its device as provided.
+
+        Home Assistant reads it when the entity is added, also for a disabled
+        entity, so every device of the current program is noted.
+        """
+        info = self._device_info()
+        self.coordinator.provided_devices.update(info.get(ATTR_IDENTIFIERS, ()))
+        return info
+
+    def _device_info(self):
         """Return device information about this HIQ controller."""
         if self._attr_device_info:
             return self._attr_device_info

@@ -156,7 +156,11 @@ The scgi server must run before the controller is added. Use one of:
   avoids the change, and the protection below applies.
 - **A new program is picked up.** When a new program is sent to the
   controller, the entry is reloaded, so entities, units and button events
-  match the new program.
+  match the new program. Devices of units the new program doesn't have stay:
+  delete them on their device page (**⋮ → Delete**). Devices of the current
+  program can't be deleted, except those of a unit with `general_error` set,
+  which is skipped: its device comes back once the unit works again and the
+  integration reloads.
 - **The controller sends its events.** A controller running the HIQ program
   sends button presses and scene and presence changes to Home Assistant at
   once. Button presses become `event` entities (disabled by default, enable

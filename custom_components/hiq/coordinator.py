@@ -135,6 +135,8 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         self.unique_id = "c" + str(options[CONF_ADDRESS])
         self.unsub: Callable | None = None
         self.device_id: str | None = None
+        # identifiers of the devices this setup provides, the rest can be deleted
+        self.provided_devices: set[tuple[str, str]] = set()
         # number of entities polling a variable
         self._var_users: dict[str, int] = {}
         # event entities of the button inputs, by input number

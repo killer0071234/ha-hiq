@@ -13,6 +13,7 @@ import voluptuous as vol
 from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_DEVICE_ID
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.const import CONF_ADDRESS
@@ -293,6 +294,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HiqConfigEntry) -> bool:
         hw_version=DEVICE_HW_VERSION,
     )
     coordinator.device_id = controller.id
+    coordinator.provided_devices.update(controller.identifiers)
 
     # button events and faster states of a directly connected controller
     coordinator.async_setup_socket()
@@ -309,6 +311,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: HiqConfigEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
 
     return True
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: HiqConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Let users delete a device the controller program no longer has.
+
+    A unit can also be missing for a while (eg: general_error set), so its
+    devices aren't deleted on their own.
+    """
+    if entry.state is not ConfigEntryState.LOADED:
+        # not (fully) loaded: unknown which devices the program has
+        return False
+    return not device.identifiers & entry.runtime_data.provided_devices
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: HiqConfigEntry) -> bool:
