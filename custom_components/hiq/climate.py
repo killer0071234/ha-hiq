@@ -276,11 +276,11 @@ class HiqThermostat(HiqEntity, ClimateEntity):
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         """Set new preset mode."""
         if preset_mode == PRESET_BOOST:
-            await self.coordinator.cybro.write_var(f"{self._prefix}_fan_limit", "4")
+            await self.coordinator.async_write_var(f"{self._prefix}_fan_limit", "4")
         elif preset_mode == PRESET_COMFORT:
-            await self.coordinator.cybro.write_var(f"{self._prefix}_active", "1")
+            await self.coordinator.async_write_var(f"{self._prefix}_active", "1")
         elif preset_mode == PRESET_ECO:
-            await self.coordinator.cybro.write_var(f"{self._prefix}_active", "0")
+            await self.coordinator.async_write_var(f"{self._prefix}_active", "0")
         await self.coordinator.async_refresh()
 
     async def async_set_temperature(self, **kwargs: Any) -> None:

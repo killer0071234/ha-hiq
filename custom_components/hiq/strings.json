@@ -894,6 +894,18 @@
     },
     "access_denied": {
       "message": "Controller {controller} refused the connection: the A-bus password is wrong or missing."
+    },
+    "cannot_connect": {
+      "message": "Could not connect to {target}: {error}"
+    },
+    "invalid_response": {
+      "message": "Invalid response from {target}: {error}"
+    },
+    "startup_states": {
+      "message": "Could not read the module states of {controller}."
+    },
+    "write_failed": {
+      "message": "Could not write {variable} to the controller: {error}"
     }
   }
 }

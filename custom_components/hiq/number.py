@@ -413,5 +413,5 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
             )
         else:
             LOGGER.debug("write value: %s -> %s", self._var, new_val)
-            await self.coordinator.cybro.write_var(self._var, new_val)
+            await self.coordinator.async_write_var(self._var, new_val)
         await self.coordinator.async_refresh()

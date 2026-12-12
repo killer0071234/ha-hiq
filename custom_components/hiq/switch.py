@@ -201,7 +201,7 @@ class HiqSwitchEntity(HiqEntity, SwitchEntity):
             )
         else:
             LOGGER.debug("write value: %s -> %s", self._attr_unique_id, new_val)
-            await self.coordinator.cybro.write_var(self._attr_unique_id, new_val)
+            await self.coordinator.async_write_var(self._attr_unique_id, new_val)
         await self.coordinator.async_refresh()
 
     @property

@@ -828,6 +828,18 @@
     },
     "access_denied": {
       "message": "Die Steuerung {controller} hat die Verbindung abgelehnt: das A-Bus Passwort ist falsch oder fehlt."
+    },
+    "cannot_connect": {
+      "message": "Keine Verbindung zu {target}: {error}"
+    },
+    "invalid_response": {
+      "message": "Ungültige Antwort von {target}: {error}"
+    },
+    "startup_states": {
+      "message": "Die Zustände der Module von {controller} konnten nicht gelesen werden."
+    },
+    "write_failed": {
+      "message": "{variable} konnte nicht in die Steuerung geschrieben werden: {error}"
     }
   }
 }

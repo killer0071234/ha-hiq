@@ -389,3 +389,34 @@ async def test_entities_have_no_fixed_icon(
         if (state := hass.states.get(e.entity_id)) and "icon" in state.attributes
     )
     assert with_icon == []
+
+
+def _python_sources() -> str:
+    return "\n".join(
+        path.read_text(encoding="utf-8") for path in sorted(INTEGRATION.glob("*.py"))
+    )
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_exceptions_translated(language: str) -> None:
+    """Test every translated error raised by the integration has a message."""
+    keys = set(
+        re.findall(
+            r"raise \w+\(\s*translation_domain=DOMAIN,\s*translation_key=\"(\w+)\"",
+            _python_sources(),
+        )
+    )
+
+    assert {"write_failed", "cannot_connect"} <= keys
+    assert sorted(keys - set(_translation(language)["exceptions"])) == []
+
+
+def test_no_untranslated_errors() -> None:
+    """Test no error shown to users is raised with a fixed message (quality scale)."""
+    untranslated = re.findall(
+        r"raise (?:HomeAssistantError|ServiceValidationError|UpdateFailed"
+        r"|ConfigEntryNotReady|ConfigEntryError|ConfigEntryAuthFailed)\(\s*f?[\"']",
+        _python_sources(),
+    )
+
+    assert untranslated == []

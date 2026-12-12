@@ -5,8 +5,10 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
+from cybro import CybroError
 from homeassistant.components.light import ColorMode
 from homeassistant.core import HomeAssistant, State
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import (
@@ -53,6 +55,33 @@ async def test_onoff_light(
 
     await call_service(hass, "light", "turn_on", ONOFF)
     assert controller.written("c1000.lc00_qx00") == ["0", "1"]
+    assert hass.states.get(ONOFF).state == "on"
+
+
+async def test_light_write_failed(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+) -> None:
+    """Test a failed write raises a translated error, the state stays."""
+    with (
+        patch.object(
+            init_integration.runtime_data.cybro,
+            "write_var",
+            side_effect=CybroError("timeout"),
+        ),
+        pytest.raises(HomeAssistantError) as error,
+    ):
+        await call_service(hass, "light", "turn_off", ONOFF)
+
+    assert error.value.translation_key == "write_failed"
+    assert error.value.translation_placeholders == {
+        "variable": "c1000.lc00_qx00",
+        "error": "timeout",
+    }
+    assert (
+        str(error.value) == "Could not write c1000.lc00_qx00 to the controller: timeout"
+    )
     assert hass.states.get(ONOFF).state == "on"
 
 

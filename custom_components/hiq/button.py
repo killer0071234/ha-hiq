@@ -205,5 +205,5 @@ class HiqButtonEntity(HiqEntity, ButtonEntity):
             self._var,
             self._var_value,
         )
-        await self.coordinator.cybro.write_var(self._var, self._var_value)
+        await self.coordinator.async_write_var(self._var, self._var_value)
         await self.coordinator.async_refresh()

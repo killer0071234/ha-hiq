@@ -339,5 +339,5 @@ class HiqSelectEntity(HiqEntity, SelectEntity):
             )
         else:
             LOGGER.debug("write value: %s -> %s (%s)", self._var, value, option)
-            await self.coordinator.cybro.write_var(self._var, value)
+            await self.coordinator.async_write_var(self._var, value)
         await self.coordinator.async_refresh()

@@ -271,7 +271,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: HiqConfigEntry) -> bool:
     await coordinator.async_refresh()
     if not coordinator.last_update_success:
         raise ConfigEntryNotReady(
-            f"Could not read module states from {coordinator.unique_id}"
+            translation_domain=DOMAIN,
+            translation_key="startup_states",
+            translation_placeholders={"controller": coordinator.unique_id},
         )
     # Stop polling them, their values stay readable during the platform setup.
     # Entities which need one of them later add it again.
@@ -374,7 +376,7 @@ async def _async_write_tags(
         for tag, value in tags:
             write_tag = f"c{coordinator.cybro.nad}.{tag}"
             LOGGER.debug("Write tag '%s' to '%s'", write_tag, value)
-            await coordinator.cybro.write_var(write_tag, value)
+            await coordinator.async_write_var(write_tag, value)
 
 
 @callback
