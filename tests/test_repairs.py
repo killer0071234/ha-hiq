@@ -196,6 +196,23 @@ async def test_fix_stops_app_and_reconnects(
     assert entry.runtime_data.last_update_success
 
 
+async def test_fix_without_loaded_entry(
+    hass: HomeAssistant, abus_controller: FakeAbusController, supervisor: MagicMock
+) -> None:
+    """Test the fix stops the app and clears the issue when no entry is loaded."""
+    entry = direct_entry()
+    await _setup(hass, entry)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_PORT_IN_USE)
+
+    result = await _confirm(hass, await _start_fix_flow(hass))
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    supervisor.addons.stop_addon.assert_awaited_once_with(APP_SLUG)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_PORT_IN_USE) is None
+    assert entry.state is ConfigEntryState.NOT_LOADED
+
+
 async def test_fix_lists_scgi_entries(
     hass: HomeAssistant,
     abus_controller: FakeAbusController,
@@ -277,6 +294,25 @@ async def test_port_left_to_running_app(
 
         assert result["type"] is FlowResultType.CREATE_ENTRY
         assert async_current_transport(hass).local_addr[1] == port
+    assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_port_left_when_apps_unknown(
+    hass: HomeAssistant, abus_controller: FakeAbusController, supervisor: MagicMock
+) -> None:
+    """Test the port isn't taken while the apps can't be read, without issue."""
+    supervisor.addons.list.side_effect = SupervisorError("boom")
+    free = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    free.bind(("127.0.0.1", 0))
+    port = free.getsockname()[1]
+    free.close()
+    entry = direct_entry()
+
+    with patch(f"{TRANSPORT}.LOCAL_PORT", port):
+        await _setup(hass, entry)
+
+        assert async_current_transport(hass).local_addr[1] != port
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_PORT_IN_USE) is None
     assert entry.state is ConfigEntryState.LOADED
 
 

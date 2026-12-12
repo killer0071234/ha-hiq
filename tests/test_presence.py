@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
+from cybro import CybroError
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
@@ -210,6 +213,55 @@ async def test_repair_still_disabled(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "still_disabled"
     assert _issues(hass) == [issue_id]
+
+
+async def _start_repair(hass: HomeAssistant, issue_id: str) -> dict:
+    assert await async_setup_component(hass, "repairs", {})
+    return await hass.data["repairs"]["flow_manager"].async_init(
+        DOMAIN, data={"issue_id": issue_id}
+    )
+
+
+async def test_repair_write_failed(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Test the repair aborts when the value can't be written, the issue stays."""
+    _controller(aioclient_mock, enabled="0")
+    entry = await _setup(hass, PRESENCE)
+    await _refresh(hass, entry)
+    [issue_id] = _issues(hass)
+    result = await _start_repair(hass, issue_id)
+
+    with patch.object(
+        entry.runtime_data.cybro, "write_var", side_effect=CybroError("timeout")
+    ):
+        result = await hass.data["repairs"]["flow_manager"].async_configure(
+            result["flow_id"], {}
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "write_failed"
+    assert _issues(hass) == [issue_id]
+
+
+async def test_repair_entry_unloaded(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Test the repair aborts when the entry was unloaded after it was opened."""
+    _controller(aioclient_mock, enabled="0")
+    entry = await _setup(hass, PRESENCE)
+    await _refresh(hass, entry)
+    [issue_id] = _issues(hass)
+    result = await _start_repair(hass, issue_id)
+    assert result["step_id"] == "confirm"
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    result = await hass.data["repairs"]["flow_manager"].async_configure(
+        result["flow_id"], {}
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "not_loaded"
 
 
 class _KeepOff(dict):
