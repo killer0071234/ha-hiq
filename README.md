@@ -25,8 +25,6 @@ PLCs running the HIQ software from Robotina d.o.o. / Cybrotech).
 
 ---
 
-{% if not installed %}
-
 ## Installation
 
 ### Marketplace (recommended, Home Assistant 2026.11 and newer)
@@ -69,8 +67,6 @@ installed with it to the Marketplace when it starts after the update to
 2. Unpack it to `custom_components/hiq/` in your Home Assistant configuration
    directory (where `configuration.yaml` is).
 3. Restart Home Assistant.
-
-{% endif %}
 
 <!-- 0.7.0 and older link to #prerequisites -->
 <a id="prerequisites"></a>
