@@ -46,6 +46,7 @@ from .const import DEFAULT_PRESENCE_ZONES
 from .const import DOMAIN
 from .const import HIQ_SOCKET
 from .const import INPUT_EVENT_LIMIT
+from .const import SKIPPED_UNIT_OK_POLLS
 from .const import INPUT_EVENT_TYPES
 from .const import ISSUE_PRESENCE_PHONE_DISABLED
 from .const import LOGGER
@@ -148,6 +149,8 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         self.has_socket = False
         # transfer time of the controller's program, a new one reloads the entry
         self._program_timestamp: str | None = None
+        # error flags of the units skipped at setup, with the polls they read 0
+        self._skipped_units: dict[str, int] = {}
         # a reload of the entry is scheduled (a new coordinator is made then)
         self._reload_scheduled = False
         # presence: persons and the zones they are at home in
@@ -204,6 +207,7 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         if isinstance(self.cybro, CybroDirect):
             self._controller_ip = self.cybro.client.ip
         self._check_program(device)
+        self._check_skipped_units(device)
         self._check_presence_phone_enable(device)
         return device
 
@@ -303,6 +307,28 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         if self._program_timestamp not in (None, timestamp):
             self.async_schedule_reload(f"has a new program (sent {timestamp})")
         self._program_timestamp = timestamp
+
+    @callback
+    def async_watch_skipped_units(self, error_flags: Iterable[str]) -> None:
+        """Poll the error flags of units skipped at setup, to add them later.
+
+        Entities are only made for units without an error, when one works
+        again the entry is reloaded, which sets up its entities and device.
+        """
+        for name in error_flags:
+            self._skipped_units[name] = 0
+            self._var_users[name] = self._var_users.get(name, 0) + 1
+            self.data.add_var(name)
+
+    @callback
+    def _check_skipped_units(self, device: HiqDevice) -> None:
+        """Reload the entry when a skipped unit worked for a few polls."""
+        for name, ok_polls in self._skipped_units.items():
+            var = device.vars.get(name)
+            ok_polls = ok_polls + 1 if var is not None and var.value == "0" else 0
+            self._skipped_units[name] = ok_polls
+            if ok_polls >= SKIPPED_UNIT_OK_POLLS:
+                self.async_schedule_reload(f"has {name} cleared, adding its unit")
 
     @callback
     def async_schedule_reload(self, reason: str) -> None:
@@ -436,6 +462,8 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
             else None,
             "server_info": asdict(data.server_info) if data else None,
             "plc_info": plc_info,
+            # units without entities because of an error, polls they worked
+            "skipped_units": dict(self._skipped_units),
             "values": {
                 name: data.vars[name].value
                 for name in sorted(self._var_users)

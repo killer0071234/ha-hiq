@@ -12,7 +12,7 @@ its device (e.g. device `c1000.th00 thermostat`, entity `Setpoint eco`).
 
 When the integration starts, it scans the controller for supported units and
 creates their entities. A unit with `general_error` set is skipped (as the HIQ
-software does).
+software does), and added by itself a few polls after it works again.
 
 Many diagnostic and parameter entities are **disabled by default**. Enable them
 under **Settings → Devices & services → HIQ-Home → entities**.
