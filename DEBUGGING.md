@@ -2,9 +2,19 @@
 
 ## General Steps
 
-Check that:
+Enable debug logging in the UI, no restart needed:
 
-1. Enable debug logging in `configuration.yaml` by adding these lines:
+1. Go to **Settings → Devices & services → HIQ-Home**.
+2. Open the **⋮** menu and select **Enable debug logging**.
+3. Reproduce the problem.
+4. Open the **⋮** menu again and select **Disable debug logging**. Home
+   Assistant then downloads the log file.
+
+This logs the integration and `cybro`, the library that talks to the scgi
+server or the controller.
+
+To log the start of Home Assistant as well, add these lines to
+`configuration.yaml` instead and restart:
 
 ```yaml
 logger:
@@ -12,8 +22,6 @@ logger:
     custom_components.hiq: debug
     cybro: debug
 ```
-
-`cybro` is the library that talks to the scgi server or the controller.
 
 ## Additional Debugging
 
