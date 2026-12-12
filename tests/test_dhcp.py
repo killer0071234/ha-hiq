@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+from unittest.mock import patch
 
 import pytest
+from cybro import CybroError
 from cybro.abus import PlcStatus
 from cybro.testing import FakeAbusController
 from homeassistant import config_entries
@@ -83,6 +85,18 @@ async def test_dhcp_not_offered(
         hiq_controller.plc_status = PlcStatus.STOP
 
     result = await _dhcp(hass, ip)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "not_hiq"
+
+
+@pytest.mark.parametrize("error", [OSError("port in use"), CybroError("bad frame")])
+async def test_dhcp_scan_fails(hass: HomeAssistant, error: Exception) -> None:
+    """Test a failed scan aborts the DHCP flow instead of raising."""
+    with patch(
+        "custom_components.hiq.config_flow.async_scan_transport", side_effect=error
+    ):
+        result = await _dhcp(hass)
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "not_hiq"

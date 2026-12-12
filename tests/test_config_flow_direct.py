@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from typing import Any
+from unittest.mock import patch
 
 import pytest
+from cybro import CybroError
 from cybro.abus import PlcStatus
 from cybro.testing import FakeAbusController
 from homeassistant import config_entries
@@ -312,6 +314,18 @@ async def test_direct_flow_skips_configured(
 
     result = await _start_direct(hass)
 
+    assert result["step_id"] == "direct"
+
+
+@pytest.mark.parametrize("error", [OSError("port in use"), CybroError("bad frame")])
+async def test_direct_flow_scan_fails(hass: HomeAssistant, error: Exception) -> None:
+    """Test a failed scan still lets the controller be entered by hand."""
+    with patch(
+        "custom_components.hiq.config_flow.async_scan_transport", side_effect=error
+    ):
+        result = await _start_direct(hass)
+
+    assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "direct"
 
 

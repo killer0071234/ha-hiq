@@ -1164,6 +1164,23 @@ async def test_options_flow_edit_binary_sensor(
     assert "device_class" not in state.attributes
 
 
+async def test_options_flow_edit_binary_sensor_without_name(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Test a binary sensor edited without a name is named after its tag."""
+    entry = init_integration
+    await _add_binary_sensor(hass, entry, {"tag": "th00_outputsdf", "name": "Window"})
+
+    result = await _options_step(hass, entry, "select_edit_entity")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"index": "binary_sensor:0"}
+    )
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["binary_sensor"][0]["name"] == "th00_outputsdf"
+
+
 async def test_options_flow_remove_binary_sensor(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
