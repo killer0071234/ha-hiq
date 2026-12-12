@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
+from cybro.abus import SocketMessage
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.template import Template
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.hiq.const import DOMAIN
 from custom_components.hiq.coordinator import HiqDataUpdateCoordinator
 
+from .const import NAD, OPTIONS
 from .fake_controller import FakeController
 
 VAR = "c1000.scan_time"
@@ -120,3 +125,44 @@ async def test_shared_variable_polled_until_last_user_removed(
 
     coordinator.remove_vars([var])
     assert var not in coordinator.data.user_vars
+
+
+async def test_direct_needs_transport(hass: HomeAssistant) -> None:
+    """Test a direct connection can't be made without the A-bus transport."""
+    entry = MockConfigEntry(domain=DOMAIN, options={**OPTIONS, "connection": "direct"})
+
+    with pytest.raises(ValueError, match="transport"):
+        HiqDataUpdateCoordinator(hass, entry=entry)
+
+
+async def test_no_via_device_before_setup(
+    coordinator: HiqDataUpdateCoordinator,
+) -> None:
+    """Test devices aren't linked to the controller before it is registered."""
+    coordinator.device_id = None
+
+    assert coordinator.via_device_info == {}
+
+
+async def test_socket_of_scgi_controller_ignored(
+    coordinator: HiqDataUpdateCoordinator,
+) -> None:
+    """Test a socket message is only handled for a direct connection."""
+    message = SocketMessage(NAD, 1, {"socket_command": 0}, ("192.0.2.1", 8442))
+    with patch.object(coordinator, "async_refresh") as refresh:
+        coordinator._socket_received(message)  # noqa: SLF001
+
+    refresh.assert_not_called()
+
+
+async def test_program_timestamp_from_plc_info(
+    hass: HomeAssistant,
+    coordinator: HiqDataUpdateCoordinator,
+) -> None:
+    """Test the program timestamp of the PLC info is used if not polled yet."""
+    coordinator.data.vars.pop(f"c{NAD}.sys.timestamp", None)
+
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        coordinator._check_program(coordinator.data)  # noqa: SLF001
+
+    reload.assert_not_called()

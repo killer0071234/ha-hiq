@@ -5,7 +5,7 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
-import voluptuous as vol
+import probatio as vol
 from cybro import CybroError
 from homeassistant.config_entries import SOURCE_IGNORE
 from homeassistant.core import HomeAssistant
@@ -84,6 +84,7 @@ async def test_write_tag_by_device(
     hass: HomeAssistant,
     controller: FakeController,
     init_integration: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Test a device target resolves to the controller of its config entry."""
     device_id = er.async_get(hass).async_get(LIGHT).device_id
@@ -96,6 +97,8 @@ async def test_write_tag_by_device(
     )
 
     assert controller.writes == [("c1000.lc00_qx00", "0")]
+    # DeviceEntry.config_entries is deprecated, config_entry_id is read instead
+    assert "deprecated" not in caplog.text
 
 
 async def test_write_tag_failed(

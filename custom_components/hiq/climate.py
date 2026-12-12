@@ -98,7 +98,7 @@ def find_thermostats(
     res: list[HiqThermostat] = []
 
     # find thermostats (general_error)
-    for key in coordinator.data.plc_info.plc_vars:
+    for key in coordinator.plc_vars:
         # identifier is cNAD.thNR
         if (match := search(r"(c\d+\.th\d+)_general_error$", key)) and (
             is_general_error_ok(coordinator, key)

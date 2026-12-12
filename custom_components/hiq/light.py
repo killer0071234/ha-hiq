@@ -89,7 +89,7 @@ def find_on_off_lights(
     eg: c1000.lc00_qx00 and so on.
     """
     res: list[HiqUpdateLight] = []
-    for key in coordinator.data.plc_info.plc_vars:
+    for key in coordinator.plc_vars:
         if not (
             ".lc" in key
             and "_qx" in key
@@ -120,13 +120,13 @@ def find_dimm_lights(
     eg: c1000.ld00_qw00 and so on.
     """
     res: list[HiqUpdateLight] = []
-    for key in coordinator.data.plc_info.plc_vars:
+    for key in coordinator.plc_vars:
         if not (
             ".ld" in key and "_qw" in key and is_general_error_ok(coordinator, key)
         ):
             continue
         module, output = key.split("_")[:2]
-        if f"{module}_rgb_index" in coordinator.data.plc_info.plc_vars:
+        if f"{module}_rgb_index" in coordinator.plc_vars:
             # LD-D10: every output is a light with its own color mode
             res.append(
                 HiqColorChannelLight(
@@ -375,7 +375,7 @@ class HiqColorChannelLight(HiqUpdateLight, RestoreEntity):
         color_mode = res.value if res is not None else "0"
         self._setup_color_mode = color_mode
         # a changed color mode needs a new light, see _handle_coordinator_update
-        if self._color_mode_var in coordinator.data.plc_info.plc_vars:
+        if self._color_mode_var in coordinator.plc_vars:
             self.poll_var(self._color_mode_var)
         LOGGER.debug("%s color mode -> %s", self._attr_unique_id, color_mode)
         if color_mode == "1":

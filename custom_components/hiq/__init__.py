@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable, Coroutine, Mapping
 from re import search
+from typing import Any
 
 import homeassistant.helpers.config_validation as cv
 import homeassistant.helpers.device_registry as dr
 import homeassistant.helpers.entity_registry as er
 import homeassistant.helpers.issue_registry as ir
-import voluptuous as vol
+import probatio as vol
 from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
 from homeassistant.config_entries import ConfigEntry
@@ -165,8 +166,9 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if version == 2:
         version = 3
 
-        unique_id = f"c{entry.options[CONF_ADDRESS]}"
-        if hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, unique_id):
+        new_id = f"c{entry.options[CONF_ADDRESS]}"
+        unique_id: str | None = new_id
+        if hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, new_id):
             # another entry reaches the same controller, keep the old id
             unique_id = entry.unique_id
         hass.config_entries.async_update_entry(
@@ -188,7 +190,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-def _new_identifier(identifier: tuple, nad: int) -> tuple:
+def _new_identifier(identifier: tuple[Any, ...], nad: int) -> tuple[Any, ...]:
     """Return the ("hiq", text) identifier of an old device identifier.
 
     Before 3.2 the controller was ("hiq", NAD), thermostats and the HVAC
@@ -260,7 +262,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HiqConfigEntry) -> bool:
     # values), so read these before the platforms are set up
     startup_vars = [
         var
-        for var in coordinator.data.plc_info.plc_vars
+        for var in coordinator.plc_vars
         if search(
             r"(_general_error|_meter_error|power_meter_voltage\d*|_rgb_mode(_2)?"
             r"|_color_mode_\d+|_iex_card_id|_firmware_version)$",
@@ -357,7 +359,7 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 def _target_coordinators(
-    hass: HomeAssistant, data: dict
+    hass: HomeAssistant, data: Mapping[str, Any]
 ) -> list[HiqDataUpdateCoordinator]:
     """Return the controllers of the targeted HIQ-Home entities and devices.
 
@@ -372,20 +374,21 @@ def _target_coordinators(
             entries.append(entity.config_entry_id)
     device_registry = dr.async_get(hass)
     for device_id in data.get(ATTR_DEVICE_ID) or []:
-        if device := device_registry.async_get(device_id):
-            entries.extend(
-                entry_id
-                for entry_id in device.config_entries
-                if (entry := hass.config_entries.async_get_entry(entry_id))
-                and entry.domain == DOMAIN
-            )
+        if (
+            (device := device_registry.async_get(device_id))
+            and (entry := hass.config_entries.async_get_entry(device.config_entry_id))
+            and entry.domain == DOMAIN
+        ):
+            entries.append(entry.entry_id)
 
     if not data.get(ATTR_ENTITY_ID) and not data.get(ATTR_DEVICE_ID):
         return []
     coordinators = [
-        loaded_coordinator(hass, entry_id) for entry_id in dict.fromkeys(entries)
+        coordinator
+        for entry_id in dict.fromkeys(entries)
+        if (coordinator := loaded_coordinator(hass, entry_id)) is not None
     ]
-    if not coordinators or None in coordinators:
+    if not coordinators or len(coordinators) != len(dict.fromkeys(entries)):
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="no_loaded_controller"
         )
@@ -407,7 +410,7 @@ async def _async_write_tags(
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions, they write to the controllers of their targets."""
 
-    def event_handler(tag: str) -> Callable[[ServiceCall], Awaitable[None]]:
+    def event_handler(tag: str) -> Callable[[ServiceCall], Coroutine[Any, Any, None]]:
         async def handle(call: ServiceCall) -> None:
             await _async_write_tags(hass, call, [(tag, "1")])
 

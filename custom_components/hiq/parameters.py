@@ -23,7 +23,7 @@ def find_module_parameters(
     eg: c1000.lc00_input_mode_03 -> (key, "c1000.lc00", "input_mode", 3)
     """
     res: list[tuple[str, str, str, int]] = []
-    for key in coordinator.data.plc_info.plc_vars:
+    for key in coordinator.plc_vars:
         match = search(r"^(c\d+\.(?:lc|ld|bc)\d+)_([a-z_]+)_(\d+)$", key)
         if not match or match.group(2) not in names:
             continue

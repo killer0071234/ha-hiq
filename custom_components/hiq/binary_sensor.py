@@ -166,7 +166,7 @@ def add_system_tags(
     )
 
     # find different plc diagnostic vars
-    for key in coordinator.data.plc_info.plc_vars:
+    for key in coordinator.plc_vars:
         if var_prefix not in key:
             continue
         if (name := key.removeprefix(var_prefix)) in SYSTEM_INDICATORS:
@@ -231,7 +231,7 @@ def add_th_tags(
     """
     res: list[HiqBinarySensor] = []
 
-    for key in coordinator.data.plc_info.plc_vars:
+    for key in coordinator.plc_vars:
         # identifier is cNAD.thNR
         match = search(r"(c\d+\.th\d+)_(ix00|output)$", key)
         if not match or not is_general_error_ok(coordinator, key):

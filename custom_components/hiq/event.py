@@ -62,7 +62,7 @@ def find_button_inputs(
     """Find the button inputs of working modules, eg: c1000.lc00_ix00."""
     return [
         HiqButtonInput(coordinator, key, number)
-        for key in coordinator.data.plc_info.plc_vars
+        for key in coordinator.plc_vars
         if (number := input_number(key)) is not None
         and is_general_error_ok(coordinator, key)
     ]
@@ -70,18 +70,20 @@ def find_button_inputs(
 
 def inputs_device_info(coordinator: HiqDataUpdateCoordinator, key: str) -> DeviceInfo:
     """Return the device info of the inputs of a module (eg: c1000.lc00)."""
-    versions = {"model": DEVICE_DESCRIPTION, "sw_version": DEVICE_SW_VERSION}
     module = key.split("_")[0]
-    return DeviceInfo(
+    info = DeviceInfo(
         identifiers={(DOMAIN, f"{module} inputs")},
         manufacturer=MANUFACTURER,
         name=f"Inputs {module}",
         suggested_area=AREA_LIGHTS,
         configuration_url=MANUFACTURER_URL,
         hw_version=DEVICE_HW_VERSION,
-        **(versions | module_device_info(coordinator, module)),
-        **coordinator.via_device_info,
+        model=DEVICE_DESCRIPTION,
+        sw_version=DEVICE_SW_VERSION,
     )
+    info.update(module_device_info(coordinator, module))
+    info.update(coordinator.via_device_info)
+    return info
 
 
 class HiqButtonInput(HiqEntity, EventEntity):

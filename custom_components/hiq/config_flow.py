@@ -8,7 +8,7 @@ from collections.abc import Callable
 from collections.abc import Mapping
 from typing import Any
 
-import voluptuous as vol
+import probatio as vol
 from cybro import Cybro
 from cybro import CybroConnectionError
 from cybro import CybroDirect
@@ -166,7 +166,7 @@ def _tag_selector(handler: SchemaCommonFlowHandler) -> SelectSelector:
     # remove foreign variables and the prefix
     variables = [
         var.removeprefix(var_prefix)
-        for var in coordinator.data.plc_info.plc_vars
+        for var in coordinator.plc_vars
         if var_prefix in var
     ]
 

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import voluptuous as vol
+import probatio as vol
 from cybro import CybroError
-from aiohasupervisor import SupervisorError
+from aiohasupervisor import SupervisorClient, SupervisorError
 from aiohasupervisor.models import AddonBoot
 from aiohasupervisor.models import AddonsOptions
 from aiohasupervisor.models import AddonState
@@ -27,7 +27,7 @@ from .const import PRESENCE_PHONE_ENABLE_TAG
 from .coordinator import loaded_coordinator
 
 
-def _supervisor(hass: HomeAssistant):
+def _supervisor(hass: HomeAssistant) -> SupervisorClient:
     """Return the Supervisor client (hassio is only loaded on supervised systems)."""
     from homeassistant.components.hassio import get_supervisor_client  # noqa: PLC0415
 
@@ -139,7 +139,8 @@ class StopAppsFlow(RepairsFlow):
             if entry.options.get(CONF_CONNECTION) == CONNECTION_SCGI
         ]
         issue = ir.async_get(self.hass).async_get_issue(DOMAIN, ISSUE_PORT_IN_USE)
-        self._placeholders = {"app": issue.translation_placeholders["app"]}
+        placeholders = (issue.translation_placeholders if issue else None) or {}
+        self._placeholders = {"app": placeholders.get("app", "")}
         if scgi_entries:
             self._placeholders["entries"] = ", ".join(scgi_entries)
             return await self.async_step_confirm_scgi()
@@ -231,6 +232,7 @@ async def async_create_fix_flow(
     data: dict[str, str | int | float | None] | None,
 ) -> RepairsFlow:
     """Create the flow that fixes an issue."""
+    data = data or {}
     if issue_id.startswith(ISSUE_PRESENCE_PHONE_DISABLED):
         return EnablePresenceFlow(str(data["entry_id"]))
     return StopAppsFlow(str(data["slugs"]).split(","))

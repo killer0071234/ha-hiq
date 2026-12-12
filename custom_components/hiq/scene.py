@@ -44,20 +44,21 @@ def scene_status_tags(coordinator: HiqDataUpdateCoordinator) -> list[str]:
     eg: c1000.scene_status[0] .. c1000.scene_status[31]
     """
     array = f"c{coordinator.cybro.nad}.scene_status"
-    if array not in coordinator.data.plc_info.plc_vars:
+    if array not in coordinator.plc_vars:
         return []
     return [f"{array}[{index}]" for index in range(SCENE_COUNT)]
 
 
 def scene_device_info(coordinator: HiqDataUpdateCoordinator) -> DeviceInfo:
     """Return the device info of the scenes of a controller, eg: c1000 scenes."""
-    return DeviceInfo(
+    info = DeviceInfo(
         identifiers={(DOMAIN, f"{coordinator.cybro.nad} scenes")},
         manufacturer=MANUFACTURER,
         name=f"c{coordinator.cybro.nad} scenes",
         configuration_url=MANUFACTURER_URL,
-        **coordinator.via_device_info,
     )
+    info.update(coordinator.via_device_info)
+    return info
 
 
 def defined_scenes(coordinator: HiqDataUpdateCoordinator) -> list[tuple[int, str]]:

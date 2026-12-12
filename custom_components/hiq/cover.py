@@ -70,7 +70,7 @@ def find_blinds(
     eg: c1000.bc00_blinds_position_00 and so on.
     """
     res: list[HiqUpdateCover] = []
-    for key in coordinator.data.plc_info.plc_vars:
+    for key in coordinator.plc_vars:
         if not (
             ".bc" in key
             and "_blinds_position" in key
@@ -126,7 +126,7 @@ def _get_blind_vars(
     module, index = blind_name[0], blind_name[3]
 
     def existing(name: str) -> str:
-        return name if name in coordinator.data.plc_info.plc_vars else ""
+        return name if name in coordinator.plc_vars else ""
 
     return (
         existing(f"{module}_blinds_setpoint_{index}"),

@@ -32,6 +32,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.debounce import Debouncer
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.template import Template
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -109,8 +110,11 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         A directly connected controller (no scgi server) needs the transport.
         """
         options = entry.options
+        self.cybro: Cybro | CybroDirect
         if options.get(CONF_CONNECTION) == CONNECTION_DIRECT:
-            self.cybro: Cybro = CybroDirect(
+            if transport is None:
+                raise ValueError("A direct connection needs the A-bus transport")
+            self.cybro = CybroDirect(
                 transport,
                 options[CONF_ADDRESS],
                 ip=options.get(CONF_IP_ADDRESS),
@@ -134,7 +138,7 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
             )
             update_interval = SCAN_INTERVAL_ADDON if is_local else SCAN_INTERVAL
         self.unique_id = "c" + str(options[CONF_ADDRESS])
-        self.unsub: Callable | None = None
+        self.unsub: Callable[[], None] | None = None
         self.device_id: str | None = None
         # identifiers of the devices this setup provides, the rest can be deleted
         self.provided_devices: set[tuple[str, str]] = set()
@@ -263,7 +267,7 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         """Raise a repair issue if the controller ignores the presence signal."""
         issue_id = self.presence_issue_id
         name = f"{self.unique_id}.{PRESENCE_PHONE_ENABLE_TAG}"
-        if not self._presence_persons or name not in device.plc_info.plc_vars:
+        if not self._presence_persons or name not in plc_vars(device):
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
             return
         if name not in self._var_users:
@@ -300,7 +304,10 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
             self._var_users[name] = 1
             device.add_var(name)
         var = device.vars.get(name)
-        timestamp = var.value if var is not None else device.plc_info.timestamp
+        if var is not None:
+            timestamp = var.value
+        else:
+            timestamp = device.plc_info.timestamp if device.plc_info else ""
         # no program, or the controller isn't reached
         if timestamp in ("", "?", "None"):
             return
@@ -348,9 +355,10 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         """
         if not isinstance(self.cybro, CybroDirect):
             return
-        plc_vars = self.data.plc_info.plc_vars
+        program_vars = self.plc_vars
         if any(
-            f"{self.unique_id}.{name}" not in plc_vars for name, _ in HIQ_SOCKET.slots()
+            f"{self.unique_id}.{name}" not in program_vars
+            for name, _ in HIQ_SOCKET.slots()
         ):
             return
         self._socket_refresh = Debouncer(
@@ -370,7 +378,11 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
     ) -> Callable[[], None]:
         """Call listener(event type) for the events of a button input."""
         self._input_listeners[number] = listener
-        return lambda: self._input_listeners.pop(number, None)
+
+        def remove() -> None:
+            self._input_listeners.pop(number, None)
+
+        return remove
 
     @callback
     def _socket_received(self, message: SocketMessage) -> None:
@@ -379,6 +391,8 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         LOGGER.debug("c%s sent socket %s: %s", message.nad, message.socket_id, values)
         # the NAD can be forged by any device on the network: only frames from
         # the controller's address are used (A-bus port, the IP it answers on)
+        if not isinstance(self.cybro, CybroDirect):  # only direct ones send sockets
+            return
         client = self.cybro.client
         if message.addr != (self._controller_ip, client.port):
             if not client.static_ip:
@@ -398,8 +412,12 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         if (
             values["socket_command"] == SOCKET_INPUT_EVENT
             and values["socket_from"] == message.nad
-            and (listener := self._input_listeners.get(values["socket_argument_0"]))
-            and 0 <= (event := values["socket_argument_1"]) < len(INPUT_EVENT_TYPES)
+            and (
+                listener := self._input_listeners.get(int(values["socket_argument_0"]))
+            )
+            and 0
+            <= (event := int(values["socket_argument_1"]))
+            < len(INPUT_EVENT_TYPES)
             and self._event_allowed()
         ):
             listener(INPUT_EVENT_TYPES[event])
@@ -497,9 +515,16 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
             ) from error
 
     @property
-    def via_device_info(self) -> dict[str, str | None]:
+    def via_device_info(self) -> DeviceInfo:
         """Return the DeviceInfo fields linking a device to the controller."""
-        return {"via_device_id": self.device_id}
+        if self.device_id is None:  # set up before the platforms
+            return DeviceInfo()
+        return DeviceInfo(via_device_id=self.device_id)
+
+    @property
+    def plc_vars(self) -> dict[str, str]:
+        """Return the variables of the controller program."""
+        return plc_vars(self.data)
 
     def get_value(
         self,
@@ -549,3 +574,8 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
             value = value_template.async_render_with_possible_json_value(value, None)
         LOGGER.debug("get_template_value: %s -> %s", tag, value)
         return value
+
+
+def plc_vars(device: HiqDevice) -> dict[str, str]:
+    """Return the variables of the program, none before the controller answered."""
+    return device.plc_info.plc_vars if device.plc_info is not None else {}
