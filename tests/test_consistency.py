@@ -68,6 +68,18 @@ async def test_entities_have_translated_names(
         assert missing == [], f"missing in {language}.json: {missing}"
 
 
+async def test_entities_have_entity_name(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Test every entity is named in context of its device (quality scale)."""
+    entries = er.async_entries_for_config_entry(
+        er.async_get(hass), init_integration.entry_id
+    )
+    assert entries
+
+    assert sorted(e.entity_id for e in entries if not e.has_entity_name) == []
+
+
 async def test_select_options_translated(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:

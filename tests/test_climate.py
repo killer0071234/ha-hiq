@@ -65,6 +65,15 @@ async def test_thermostat_heating(
     assert state.attributes[ATTR_SETPOINT_IDLE] == 18.0
 
 
+async def test_thermostat_named_like_device(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Test the thermostat has the name of its device."""
+    state = hass.states.get(THERMOSTAT)
+
+    assert state.attributes["friendly_name"] == "c1000.th00 thermostat"
+
+
 async def test_thermostat_limits_follow_controller(
     hass: HomeAssistant,
     controller: FakeController,
