@@ -426,6 +426,15 @@ async def test_weather(hass: HomeAssistant, init_integration: MockConfigEntry) -
     assert state.attributes["pressure"] == 1013.0
 
 
+async def test_weather_named_like_device(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Test the weather entity has the name of its device."""
+    state = hass.states.get("weather.weather_c1000_weather")
+
+    assert state.attributes["friendly_name"] == "c1000 weather"
+
+
 async def test_weather_state(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:

@@ -72,13 +72,15 @@ class HiqWeatherEntity(HiqEntity, WeatherEntity):
     _attr_native_wind_speed_unit = UnitOfSpeed.KILOMETERS_PER_HOUR
     _attr_native_pressure_unit = UnitOfPressure.HPA
     _attr_attribution = ATTRIBUTION_PLC
+    # the weather station is the main feature of its device: named like the device
+    _attr_has_entity_name = True
+    _attr_name = None
 
     def __init__(
         self, var_prefix: str, coordinator: HiqDataUpdateCoordinator, device: DeviceInfo
     ) -> None:
         """Initialize."""
         super().__init__(coordinator)
-        self._attr_name = f"c{coordinator.data.plc_info.nad} weather"
         self._attr_unique_id = var_prefix
         self._attr_device_info = device
         for name in WEATHER_VARS:

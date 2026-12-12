@@ -113,6 +113,9 @@ def find_thermostats(
 class HiqThermostat(HiqEntity, ClimateEntity):
     """Representation a Hiq thermostat."""
 
+    # the thermostat is the main feature of its device: named like the device
+    _attr_has_entity_name = True
+    _attr_name = None
     _attr_supported_features = SUPPORT_FLAGS
     _attr_target_temperature_step = PRECISION_TENTHS
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
@@ -132,7 +135,6 @@ class HiqThermostat(HiqEntity, ClimateEntity):
         self._nad = var_names[0]
 
         self._attr_device_info = thermostat_device_info(coordinator, self._prefix)
-        self._attr_name = f"{self._prefix} thermostat"
         self._attr_unique_id = f"{self._prefix}_thermostat"
 
         # add tags for thermostat to coordinator
