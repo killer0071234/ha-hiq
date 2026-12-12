@@ -181,7 +181,8 @@ class HiqSwitchEntity(HiqEntity, SwitchEntity):
     @property
     def is_on(self) -> bool | None:
         """Return True if entity is on."""
-        value = self.coordinator.get_value(self._var, 1.0, 0, None)
+        # None for "?" or a value that isn't a number
+        value = self.coordinator.get_number(self._var)
         return None if value is None else bool(value)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
