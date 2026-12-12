@@ -157,7 +157,7 @@ def test_flow_steps_translated(language: str) -> None:
     source = (INTEGRATION / "config_flow.py").read_text(encoding="utf-8")
     steps = set(re.findall(r"async def async_step_(\w+)\(", source))
     # only forward to the confirm steps
-    steps -= {"dhcp", "integration_discovery"}
+    steps -= {"dhcp", "integration_discovery", "reauth"}
 
     assert {"user", "discovery_confirm"} <= steps
     assert sorted(steps - set(_translation(language)["config"]["step"])) == []

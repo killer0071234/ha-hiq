@@ -11,9 +11,12 @@ from cybro import CybroConnectionTimeoutError
 from cybro import CybroError
 from cybro import Device as HiqDevice
 from cybro import VarType
+from cybro.abus import AbusResponseError
 from cybro.abus import AbusTransport
 from cybro.abus import SocketMessage
+from cybro.abus.frame import Direction
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.const import CONF_HOST
 from homeassistant.const import CONF_IP_ADDRESS
@@ -167,6 +170,17 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         except CybroConnectionTimeoutError as error:
             raise UpdateFailed(
                 f"Could not connect to {self._target}: {error}"
+            ) from error
+        except AbusResponseError as error:
+            if error.direction != Direction.DENIED:
+                raise UpdateFailed(
+                    f"Invalid response from {self._target}: {error}"
+                ) from error
+            # wrong or missing A-bus password: Home Assistant asks for it
+            raise ConfigEntryAuthFailed(
+                translation_domain=DOMAIN,
+                translation_key="access_denied",
+                translation_placeholders={"controller": self.unique_id},
             ) from error
         except CybroError as error:
             raise UpdateFailed(

@@ -99,6 +99,8 @@ What the network needs:
 - In **Docker**, Home Assistant needs `network_mode: host`. With published ports
   only, broadcasts don't arrive: enter the IP address of every controller.
 - If an **A-bus password** is set in the controller, enter it when adding it.
+  If it changes later, Home Assistant asks for the new one under **Settings →
+  Devices & services**.
 - **UDP port 8442** free on the Home Assistant host, see
   [Troubleshooting](#port-8442-is-used-by-another-app).
 

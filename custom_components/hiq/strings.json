@@ -96,6 +96,16 @@
         "data_description": {
           "controller": "Controllers that are already set up aren't listed."
         }
+      },
+      "reauth_confirm": {
+        "title": "A-bus password of c{nad}",
+        "description": "Controller c{nad} refused the connection. Enter its A-bus password, or leave it empty if the password was removed from the controller.",
+        "data": {
+          "password": "A-bus password"
+        },
+        "data_description": {
+          "password": "The A-bus password set in the controller."
+        }
       }
     },
     "error": {
@@ -125,7 +135,8 @@
       "wrong_controller": "This is another controller (other NAD). To add it, use Add integration instead.",
       "switched": "The controller is now connected directly.",
       "already_in_progress": "This HIQ controller is already being set up. Finish or ignore the flow shown under Discovered first.",
-      "not_hiq": "No HIQ controller with a running program was found at this address."
+      "not_hiq": "No HIQ controller with a running program was found at this address.",
+      "reauth_successful": "The A-bus password was changed."
     }
   },
   "options": {
@@ -880,6 +891,9 @@
   "exceptions": {
     "no_loaded_controller": {
       "message": "A targeted HIQ-Home controller is not loaded."
+    },
+    "access_denied": {
+      "message": "Controller {controller} refused the connection: the A-bus password is wrong or missing."
     }
   }
 }
