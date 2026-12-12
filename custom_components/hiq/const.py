@@ -147,6 +147,10 @@ INPUT_EVENT_TYPES = [
 SOCKET_REFRESH_DELAY = 1.0
 # input events per second, more are dropped (A-bus frames can be forged)
 INPUT_EVENT_LIMIT = 10
+
+# polls a skipped unit must work in a row before the entry reloads to add it,
+# so a unit whose error comes and goes doesn't reload the entry again and again
+SKIPPED_UNIT_OK_POLLS = 3
 # a static IP that still answers keeps hints of a new IP ignored this long
 IP_MOVE_RETRY = timedelta(minutes=5)
 # a static IP must not answer twice this far apart before it moves

@@ -54,10 +54,11 @@ rules:
   docs-troubleshooting: done
   docs-use-cases: done
   dynamic-devices:
-    status: todo
+    status: done
     comment: |
-      New units come with a new controller program. The entry then reloads by
-      itself, the rule asks for adding them without a reload.
+      Units come from the controller program. A new program reloads the entry
+      by itself, and a unit skipped for its error is added (by a reload of the
+      entry) once it worked for a few polls. Users never reload by hand.
   entity-category: done
   entity-device-class: done
   entity-disabled-by-default: done

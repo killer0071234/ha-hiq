@@ -159,8 +159,7 @@ The scgi server must run before the controller is added. Use one of:
   match the new program. Devices of units the new program doesn't have stay:
   delete them on their device page (**⋮ → Delete**). Devices of the current
   program can't be deleted, except those of a unit with `general_error` set,
-  which is skipped: its device comes back once the unit works again and the
-  integration reloads.
+  which is skipped: its device comes back by itself once the unit works again.
 - **The controller sends its events.** A controller running the HIQ program
   sends button presses and scene and presence changes to Home Assistant at
   once. Button presses become `event` entities (disabled by default, enable
@@ -315,6 +314,10 @@ data:
   [After setup](#after-setup).
 - **New program.** When the controller gets a new program, the entry reloads
   and the entities are set up again from it.
+- **Units that work again.** A unit skipped for its error (`general_error`, or
+  `meter_error` of the power meter) is checked with every poll. Once it has
+  worked for 3 polls in a row, the entry reloads and adds its device and
+  entities.
 
 ## Known limitations
 
@@ -329,8 +332,8 @@ data:
   the IP address.
 - **Only the HIQ program is fully supported.** Other programs can be added by
   NAD, their variables can be used with custom entities.
-- **Units with `general_error` set are skipped** until the unit is fixed and the
-  integration is reloaded.
+- **Units with `general_error` set have no entities** while the error is set.
+  They are added by themselves a few polls after the unit works again.
 - **A thermostat can't be switched off on its own.** Heating, cooling or off is
   set for all thermostats with the HVAC mode of the controller.
 - **The weather station has no condition** (sunny, rainy, ...): the weather
@@ -363,8 +366,8 @@ first**. If the port is freed in another way, the integration takes it within
 ### An entity is missing
 
 - Many entities are disabled by default, see [Entities](#entities).
-- Units with `general_error` set are skipped. Fix the unit and reload the
-  integration.
+- Units with `general_error` set are skipped. Fix the unit: it is added by
+  itself a few polls after it works again.
 - Some parameter entities are additions to the HIQ functionality and not
   supported by the stock HIQ firmware.
 

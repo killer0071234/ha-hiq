@@ -280,6 +280,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: HiqConfigEntry) -> bool:
     # Entities which need one of them later add it again.
     for var in startup_vars:
         coordinator.data.remove_var(var)
+    # units with an error get no entities, they are added once they work
+    coordinator.async_watch_skipped_units(
+        var
+        for var in startup_vars
+        if var.endswith(("_general_error", "_meter_error"))
+        and (value := coordinator.data.vars.get(var)) is not None
+        and value.value != "0"
+    )
 
     # Register the controller first, so other devices can reference it
     controller = dr.async_get(hass).async_get_or_create(
