@@ -1,0 +1,15 @@
+coverage:
+  status:
+    # Whole project: fail the check if coverage drops more than 1 % below the base
+    project:
+      default:
+        target: auto
+        threshold: 1%
+    # Changed lines of a pull request must be covered as well as the project gate
+    patch:
+      default:
+        target: 95%
+
+comment:
+  layout: "condensed_header, diff, files"
+  require_changes: true
