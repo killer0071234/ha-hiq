@@ -119,8 +119,8 @@ Spec: [SPEC.md](../SPEC.md) · Plan: [plan.md](plan.md)
     5 s / 10 s), Entities (overview + absolute link to `docs/entities.md`),
     Devices (keep), Services (all 7, fields, YAML examples for `write_tag` and
     `precede_event`), Troubleshooting (link to DEBUGGING.md), Removal, Tested
-    devices, Contributing, Credits. Keep `{% if not installed %}`, remove
-    `exampleimg`.
+    devices, Contributing, Credits. Use no `{% ... %}` template tags
+    (neither HACS 2 nor the Marketplace renders them), remove `exampleimg`.
   - Acceptance:
     - Every registered service is mentioned in the README (test).
     - All listed sections are there, and no entity tables remain in the README.
