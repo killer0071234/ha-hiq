@@ -64,6 +64,9 @@ async def test_static_ip_updated(
     await confirm_ip_move(hass)
 
     assert entry.options["ip_address"] == "127.0.0.2"
+    # set up again at once with the new IP, not with the next setup retry
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
     moved.close()
 
 

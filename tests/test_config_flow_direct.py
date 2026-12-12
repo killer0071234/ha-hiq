@@ -204,8 +204,9 @@ async def test_reconfigure_direct_to_scgi(
     hass: HomeAssistant,
     controller: FakeController,
     abus_controller: FakeAbusController,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Test a direct entry switches to the scgi server."""
+    """Test a direct entry switches to the scgi server, reloaded once."""
     entry = direct_entry(password=1234)
     abus_controller.password = 1234
     entry.add_to_hass(hass)
@@ -221,6 +222,8 @@ async def test_reconfigure_direct_to_scgi(
     assert entry.options == OPTIONS
     assert entry.state is config_entries.ConfigEntryState.LOADED
     assert async_current_transport(hass) is None
+    # no update listener: only the flow reloads the entry
+    assert "update listener" not in caplog.text
 
 
 async def test_reconfigure_other_controller(
