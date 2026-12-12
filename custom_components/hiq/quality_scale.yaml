@@ -46,24 +46,13 @@ rules:
   diagnostics: done
   discovery-update-info: done
   discovery: done
-  docs-data-update:
-    status: todo
-    comment: |
-      The README explains the events the controller sends, but not the polling
-      intervals: 5 s direct or through an scgi server on the Home Assistant
-      host, 10 s through another scgi server.
+  docs-data-update: done
   docs-examples: done
-  docs-known-limitations:
-    status: todo
-    comment: |
-      Limitations are mentioned across the README (A-bus security, broadcasts,
-      Docker, UDP port 8442), there is no section that lists them.
+  docs-known-limitations: done
   docs-supported-devices: done
   docs-supported-functions: done
   docs-troubleshooting: done
-  docs-use-cases:
-    status: todo
-    comment: The README has no use cases.
+  docs-use-cases: done
   dynamic-devices:
     status: todo
     comment: |

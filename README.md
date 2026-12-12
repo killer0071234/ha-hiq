@@ -26,6 +26,24 @@ PLCs running the HIQ software from Robotina d.o.o. / Cybrotech).
 
 ---
 
+## Use cases
+
+- **One app for the house.** Switch and dim the HIQ lights, move the blinds and
+  start scenes from Home Assistant dashboards, voice assistants and the
+  Companion app, next to devices of other brands.
+- **HIQ wall buttons for anything.** A short or long press on an HIQ input
+  starts a Home Assistant automation, e.g. one that switches a Zigbee lamp or
+  starts the music.
+- **Presence without the HIQ app.** Home Assistant tells the controller when
+  someone is home, from the location of the persons, as the HIQ app does on the
+  home Wi-Fi. See [Presence](#presence).
+- **Automations across systems.** Set thermostat presets from a calendar, close
+  the blinds when the weather station measures strong wind, or turn off the
+  lights when the alarm system is armed.
+- **Keep an eye on the installation.** Error flags, supply voltages, the scan
+  time and the power meter of the controllers as sensors, for notifications
+  and the history.
+
 ## Installation
 
 ### Marketplace (recommended, Home Assistant 2026.11 and newer)
@@ -275,6 +293,43 @@ data:
   tag: smartphone_presence_signal
   value: 1
 ```
+
+## Data updates
+
+- **Polling.** The values of the entities are read every **5 s** from a
+  directly connected controller, or through an scgi server on the Home
+  Assistant host (the CybroScgiServer app). Through an scgi server on another
+  host, every **10 s**. Only the variables of enabled entities are read.
+- **Pushed by the controller** (direct connection only). Button presses, scene
+  and presence changes arrive at once. After such an event all values are read
+  again, at most once a second.
+- **Searching the network.** New controllers and changed IP addresses are
+  looked for when Home Assistant starts and every 15 minutes, see
+  [After setup](#after-setup).
+- **New program.** When the controller gets a new program, the entry reloads
+  and the entities are set up again from it.
+
+## Known limitations
+
+- **A-bus has no real protection.** The password is short and sent
+  unencrypted, and any device in the network can send frames. See
+  [After setup](#after-setup).
+- **Button events and pushed changes need the direct connection** and UDP port
+  8442. While another app holds the port, values are only polled, see
+  [Troubleshooting](#port-8442-is-used-by-another-app).
+- **Controllers are found by broadcast**, only in the network segment of Home
+  Assistant. In other segments, VLANs or Docker without host networking, enter
+  the IP address.
+- **Only the HIQ program is fully supported.** Other programs can be added by
+  NAD, their variables can be used with custom entities.
+- **Units with `general_error` set are skipped** until the unit is fixed and the
+  integration is reloaded.
+- **A thermostat can't be switched off on its own.** Heating, cooling or off is
+  set for all thermostats with the HVAC mode of the controller.
+- **The weather station has no condition** (sunny, rainy, ...): the weather
+  entity shows the measured values only.
+- **At most 10 button events a second** are taken from a controller, more are
+  dropped.
 
 ## Troubleshooting
 
