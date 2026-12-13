@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from datetime import datetime
 from functools import partial
+from typing import Any
 from re import search
-from re import sub
 
 from cybro import VarType
 from homeassistant.components.number import DOMAIN as NUMBER_DOMAIN
@@ -44,6 +44,7 @@ from .coordinator import HiqDataUpdateCoordinator
 from .coordinator import is_real_variable
 from .light import is_general_error_ok
 from .entity import HiqEntity
+from .entity import default_translation_key
 from .models import custom_device_info
 from .models import thermostat_device_info
 from .models import hvac_device_info
@@ -125,17 +126,19 @@ def add_custom_numbers(
     return res
 
 
-@dataclass
+@dataclass(frozen=True, kw_only=True)
 class HiqNumberEntityDescription(NumberEntityDescription):
     """HIQ Number Entity Description."""
 
-    def __post_init__(self):
-        """Defaults the translation_key to the number key."""
-        self.has_entity_name = True
-        self.translation_key = (
-            self.translation_key
-            or sub(r"c\d+\.", "", self.key).replace(".", "_").lower()
-        )
+    has_entity_name: bool = True
+
+    def __post_init__(self) -> None:
+        """Default the translation_key to the key."""
+        if not self.translation_key:
+            # frozen: set like the dataclass does it
+            object.__setattr__(
+                self, "translation_key", default_translation_key(self.key)
+            )
 
 
 # thermostat temperature numbers: name -> (min, max, entity category)
@@ -376,7 +379,7 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
         )
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes."""
         try:
             desc = self.coordinator.data.vars[self._var].description

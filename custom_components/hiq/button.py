@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Any
 from re import search
-from re import sub
 
 from cybro import VarType
 from homeassistant.components.button import ButtonEntity
@@ -22,6 +22,7 @@ from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
 from .entity import HiqEntity
+from .entity import default_translation_key
 from .models import thermostat_device_info
 from .scene import defined_scenes
 from .scene import scene_device_info
@@ -49,17 +50,19 @@ async def async_setup_entry(
         async_add_entities(scene_tags)
 
 
-@dataclass
+@dataclass(frozen=True, kw_only=True)
 class HiqButtonEntityDescription(ButtonEntityDescription):
     """HIQ Button Entity Description."""
 
-    def __post_init__(self):
-        """Defaults the translation_key to the sensor key."""
-        self.has_entity_name = True
-        self.translation_key = (
-            self.translation_key
-            or sub(r"c\d+\.", "", self.key).replace(".", "_").lower()
-        )
+    has_entity_name: bool = True
+
+    def __post_init__(self) -> None:
+        """Default the translation_key to the key."""
+        if not self.translation_key:
+            # frozen: set like the dataclass does it
+            object.__setattr__(
+                self, "translation_key", default_translation_key(self.key)
+            )
 
 
 def add_hvac_tags(
@@ -81,7 +84,9 @@ def add_hvac_tags(
         return None
 
     # identifier is cNAD, taken from the hvac tag
-    unique_id = search(r"c\d+", hvacs[0]).group()
+    if (match := search(r"c\d+", hvacs[0])) is None:  # pragma: no cover - matched above
+        return None
+    unique_id = match.group()
 
     # check for existing global parameter
     global_params = (
@@ -168,11 +173,11 @@ class HiqButtonEntity(HiqEntity, ButtonEntity):
     def __init__(
         self,
         coordinator: HiqDataUpdateCoordinator,
-        entity_description: HiqButtonEntityDescription | None = None,
+        entity_description: HiqButtonEntityDescription,
         unique_id: str | None = None,
         var: str | None = None,
         var_value: int = 1,
-        dev_info: DeviceInfo = None,
+        dev_info: DeviceInfo | None = None,
     ) -> None:
         """Initialize a HIQ-Home button entity."""
         super().__init__(coordinator=coordinator)
@@ -187,7 +192,7 @@ class HiqButtonEntity(HiqEntity, ButtonEntity):
         self.poll_var(self._var, VarType.INT)
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes."""
         try:
             desc = self.coordinator.data.vars[self._var].description
@@ -205,5 +210,5 @@ class HiqButtonEntity(HiqEntity, ButtonEntity):
             self._var,
             self._var_value,
         )
-        await self.coordinator.async_write_var(self._var, self._var_value)
+        await self.coordinator.async_write_var(self._var, str(self._var_value))
         await self.coordinator.async_refresh()

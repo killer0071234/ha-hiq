@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 from re import search
-from re import sub
 
 from cybro import VarType
 from homeassistant.components.switch import SwitchEntity
@@ -22,6 +22,7 @@ from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
 from .entity import HiqEntity
+from .entity import default_translation_key
 from .models import thermostat_device_info
 from .models import hvac_device_info
 
@@ -50,17 +51,19 @@ async def async_setup_entry(
         async_add_entities(hvac_tags)
 
 
-@dataclass
-class HiqSwitchEntityDescription[T](SwitchEntityDescription):
+@dataclass(frozen=True, kw_only=True)
+class HiqSwitchEntityDescription(SwitchEntityDescription):
     """HIQ Switch Entity Description."""
 
-    def __post_init__(self):
-        """Defaults the translation_key to the sensor key."""
-        self.has_entity_name = True
-        self.translation_key = (
-            self.translation_key
-            or sub(r"c\d+\.", "", self.key).replace(".", "_").lower()
-        )
+    has_entity_name: bool = True
+
+    def __post_init__(self) -> None:
+        """Default the translation_key to the key."""
+        if not self.translation_key:
+            # frozen: set like the dataclass does it
+            object.__setattr__(
+                self, "translation_key", default_translation_key(self.key)
+            )
 
 
 TH_SWITCHES = ("window_enable", "demand_enable")
@@ -159,31 +162,34 @@ class HiqSwitchEntity(HiqEntity, SwitchEntity):
     def __init__(
         self,
         coordinator: HiqDataUpdateCoordinator,
-        entity_description: HiqSwitchEntityDescription | None = None,
+        entity_description: HiqSwitchEntityDescription,
         unique_id: str | None = None,
         var_write_req: str | None = None,
-        dev_info: DeviceInfo = None,
+        dev_info: DeviceInfo | None = None,
     ) -> None:
         """Initialize a HIQ-Home switch entity."""
         super().__init__(coordinator=coordinator)
         self.entity_description = entity_description
-        self._attr_unique_id = unique_id or entity_description.key
+        self._var = unique_id or entity_description.key
+        self._attr_unique_id = self._var
         self._var_write_req = var_write_req
         self._attr_device_info = dev_info
 
-        LOGGER.debug(self._attr_unique_id)
-        self.poll_var(self._attr_unique_id, VarType.INT)
+        LOGGER.debug(self._var)
+        self.poll_var(self._var, VarType.INT)
 
     @property
     def is_on(self) -> bool | None:
         """Return True if entity is on."""
-        return self.coordinator.get_value(self._attr_unique_id, 1.0, 0, None)
+        # None for "?" or a value that isn't a number
+        value = self.coordinator.get_number(self._var)
+        return None if value is None else bool(value)
 
-    async def async_turn_off(self, **kwargs):
+    async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the entity off."""
         await self._write(0)
 
-    async def async_turn_on(self, **kwargs):
+    async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the entity on."""
         await self._write(1)
 
@@ -192,26 +198,26 @@ class HiqSwitchEntity(HiqEntity, SwitchEntity):
         if self._var_write_req:
             LOGGER.debug(
                 "write value: %s -> %s (+%s)",
-                self._attr_unique_id,
+                self._var,
                 new_val,
                 self._var_write_req,
             )
             await self.coordinator.async_write_vars(
-                {self._attr_unique_id: str(new_val), self._var_write_req: "1"}
+                {self._var: str(new_val), self._var_write_req: "1"}
             )
         else:
-            LOGGER.debug("write value: %s -> %s", self._attr_unique_id, new_val)
-            await self.coordinator.async_write_var(self._attr_unique_id, new_val)
+            LOGGER.debug("write value: %s -> %s", self._var, new_val)
+            await self.coordinator.async_write_var(self._var, str(new_val))
         await self.coordinator.async_refresh()
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes."""
         try:
-            desc = self.coordinator.data.vars[self._attr_unique_id].description
+            desc = self.coordinator.data.vars[self._var].description
         except KeyError:
             desc = "?"
         return {
             ATTR_DESCRIPTION: desc,
-            ATTR_VARIABLE: self._attr_unique_id,
+            ATTR_VARIABLE: self._var,
         }

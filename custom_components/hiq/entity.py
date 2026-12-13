@@ -1,5 +1,6 @@
 """Base entity of HIQ-Home."""
 
+from re import sub
 from typing import Any
 
 from cybro import VarType
@@ -7,6 +8,11 @@ from homeassistant.helpers.device_registry import ChildDeviceInfo, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .coordinator import HiqDataUpdateCoordinator
+
+
+def default_translation_key(key: str) -> str:
+    """Return the translation key of an entity key, eg: c1000.lc00_qx00 -> lc00_qx00."""
+    return sub(r"c\d+\.", "", key).replace(".", "_").lower()
 
 
 class HiqEntity(CoordinatorEntity[HiqDataUpdateCoordinator]):

@@ -309,6 +309,21 @@ async def test_switch(
     assert controller.written("c1000.outdoor_temperature_enable") == ["0", "1"]
 
 
+@pytest.mark.parametrize("value", ["?", "abc"])
+async def test_switch_unknown_value(
+    hass: HomeAssistant,
+    controller: FakeController,
+    init_integration: MockConfigEntry,
+    value: str,
+) -> None:
+    """Test a value that isn't a number results in an unknown state."""
+    controller.values["c1000.outdoor_temperature_enable"] = value
+    await refresh(hass, init_integration)
+
+    state = hass.states.get("switch.climate_c1000_hvac_enable_outdoor_temperature")
+    assert state.state == "unknown"
+
+
 async def test_switch_with_write_request(
     hass: HomeAssistant,
     controller: FakeController,

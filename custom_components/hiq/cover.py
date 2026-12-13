@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from re import sub
 from typing import Any
 
 from homeassistant.components.cover import ATTR_POSITION
@@ -29,6 +28,7 @@ from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
 from .entity import HiqEntity
+from .entity import default_translation_key
 from .models import module_device_info
 
 # Updates come from the coordinator: this limits only entity updates, not actions
@@ -50,17 +50,19 @@ async def async_setup_entry(
         async_add_entities(blinds)
 
 
-@dataclass
+@dataclass(frozen=True, kw_only=True)
 class HiqCoverEntityDescription(CoverEntityDescription):
     """HIQ Cover Entity Description."""
 
-    def __post_init__(self):
-        """Defaults the translation_key to the sensor key."""
-        self.has_entity_name = True
-        self.translation_key = (
-            self.translation_key
-            or sub(r"c\d+\.", "", self.key).replace(".", "_").lower()
-        )
+    has_entity_name: bool = True
+
+    def __post_init__(self) -> None:
+        """Default the translation_key to the key."""
+        if not self.translation_key:
+            # frozen: set like the dataclass does it
+            object.__setattr__(
+                self, "translation_key", default_translation_key(self.key)
+            )
 
 
 def find_blinds(
@@ -99,8 +101,7 @@ def find_blinds(
 
 def blind_device_info(coordinator: HiqDataUpdateCoordinator, key: str) -> DeviceInfo:
     """Return the device info of a blind (eg: c1000.bc00_blinds_position_00)."""
-    versions = {"model": DEVICE_DESCRIPTION, "sw_version": DEVICE_SW_VERSION}
-    return DeviceInfo(
+    info = DeviceInfo(
         identifiers={(DOMAIN, key)},
         manufacturer=MANUFACTURER,
         name=f"Blind {key}",
@@ -108,10 +109,13 @@ def blind_device_info(coordinator: HiqDataUpdateCoordinator, key: str) -> Device
         configuration_url=MANUFACTURER_URL,
         entry_type=None,
         hw_version=DEVICE_HW_VERSION,
-        # module of the blind, eg: c1000.bc00
-        **(versions | module_device_info(coordinator, key.split("_")[0])),
-        **coordinator.via_device_info,
+        model=DEVICE_DESCRIPTION,
+        sw_version=DEVICE_SW_VERSION,
     )
+    # module of the blind, eg: c1000.bc00
+    info.update(module_device_info(coordinator, key.split("_")[0]))
+    info.update(coordinator.via_device_info)
+    return info
 
 
 def _get_blind_vars(
@@ -152,23 +156,24 @@ class HiqUpdateCover(HiqEntity, CoverEntity):
     def __init__(
         self,
         coordinator: HiqDataUpdateCoordinator,
-        entity_description: HiqCoverEntityDescription | None = None,
+        entity_description: HiqCoverEntityDescription,
         unique_id: str | None = None,
         var_setpoint_name: str = "",
         var_up_name: str = "",
         var_down_name: str = "",
-        dev_info: DeviceInfo = None,
+        dev_info: DeviceInfo | None = None,
     ) -> None:
         """Initialize HIQ-Home blind."""
         super().__init__(coordinator=coordinator)
         self.entity_description = entity_description
-        self._attr_unique_id = unique_id or entity_description.key
+        self._var = unique_id or entity_description.key
+        self._attr_unique_id = self._var
         self._attr_device_info = dev_info
         self._setpoint_var = var_setpoint_name
         self._moving_up_var = var_up_name
         self._moving_dn_var = var_down_name
-        LOGGER.debug(self._attr_unique_id)
-        self.poll_var(self._attr_unique_id)
+        LOGGER.debug(self._var)
+        self.poll_var(self._var)
         if self._moving_dn_var != "":
             self.poll_var(self._moving_dn_var)
         if self._moving_up_var != "":
@@ -177,7 +182,7 @@ class HiqUpdateCover(HiqEntity, CoverEntity):
     @property
     def is_closed(self) -> bool | None:
         """Return true if the cover is closed or None if the status is unknown."""
-        res = self.coordinator.data.vars.get(self._attr_unique_id)
+        res = self.coordinator.data.vars.get(self._var)
         if res is None or res.value in (None, "?"):
             return None
         return res.value == "100"
@@ -203,7 +208,7 @@ class HiqUpdateCover(HiqEntity, CoverEntity):
 
         None is unknown, 0 is closed, 100 is fully open.
         """
-        res = self.coordinator.get_value(self._attr_unique_id)
+        res = self.coordinator.get_value(self._var)
         if res is None:
             return None
         return int(100 - int(res))
@@ -231,13 +236,13 @@ class HiqUpdateCover(HiqEntity, CoverEntity):
         await self._write_setpoint(str(100 - int(kwargs[ATTR_POSITION])))
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes."""
         try:
-            desc = self.coordinator.data.vars[self._attr_unique_id].description
+            desc = self.coordinator.data.vars[self._var].description
         except KeyError:
             desc = "?"
         return {
             ATTR_DESCRIPTION: desc,
-            ATTR_VARIABLE: self._attr_unique_id,
+            ATTR_VARIABLE: self._var,
         }

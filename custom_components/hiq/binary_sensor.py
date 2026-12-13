@@ -5,8 +5,8 @@ from __future__ import annotations
 import contextlib
 import json
 from dataclasses import dataclass
+from typing import Any
 from re import search
-from re import sub
 
 from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
@@ -40,6 +40,7 @@ from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
 from .light import is_general_error_ok
 from .entity import HiqEntity
+from .entity import default_translation_key
 from .models import controller_identifier
 from .models import custom_device_info
 from .models import thermostat_device_info
@@ -88,10 +89,7 @@ async def async_setup_entry(
     if sys_tags is not None:
         async_add_entities(sys_tags)
 
-    th_tags = add_th_tags(
-        coordinator,
-        hass,
-    )
+    th_tags = add_th_tags(coordinator)
     if th_tags is not None:
         async_add_entities(th_tags)
 
@@ -132,17 +130,19 @@ def add_custom_binary_sensors(
     return res
 
 
-@dataclass
+@dataclass(frozen=True, kw_only=True)
 class HiqBinarySensorEntityDescription(BinarySensorEntityDescription):
     """HIQ BinarySensor Entity Description."""
 
-    def __post_init__(self):
-        """Defaults the translation_key to the sensor key."""
-        self.has_entity_name = True
-        self.translation_key = (
-            self.translation_key
-            or sub(r"c\d+\.", "", self.key).replace(".", "_").lower()
-        )
+    has_entity_name: bool = True
+
+    def __post_init__(self) -> None:
+        """Default the translation_key to the key."""
+        if not self.translation_key:
+            # frozen: set like the dataclass does it
+            object.__setattr__(
+                self, "translation_key", default_translation_key(self.key)
+            )
 
 
 def add_system_tags(
@@ -166,6 +166,8 @@ def add_system_tags(
     )
 
     # find different plc diagnostic vars
+    translation_key: str | None
+    translation_placeholders: dict[str, str] | None
     for key in coordinator.plc_vars:
         if var_prefix not in key:
             continue
@@ -224,7 +226,6 @@ def general_error_translation(
 
 def add_th_tags(
     coordinator: HiqDataUpdateCoordinator,
-    hass: HomeAssistant | None = None,
 ) -> list[HiqBinarySensor] | None:
     """Find binary sensors for thermostat tags in the plc vars.
     eg: c1000.th00_ix00 and so on.
@@ -248,7 +249,7 @@ def add_th_tags(
                         entity_registry_enabled_default=False,
                     ),
                     dev_info=thermostat_device_info(coordinator, th_prefix),
-                    value_template=Template(TEMPLATE_INVERTED, hass),
+                    value_template=Template(TEMPLATE_INVERTED, coordinator.hass),
                 )
             )
         # get heating output
@@ -286,7 +287,7 @@ class HiqBinarySensor(HiqEntity, BinarySensorEntity):
     def __init__(
         self,
         coordinator: HiqDataUpdateCoordinator,
-        entity_description: BinarySensorEntityDescription | None = None,
+        entity_description: BinarySensorEntityDescription,
         unique_id: str | None = None,
         dev_info: DeviceInfo | None = None,
         value_template: Template | None = None,
@@ -330,7 +331,7 @@ class HiqBinarySensor(HiqEntity, BinarySensorEntity):
         return template.result_as_boolean(self.coordinator.get_value(self._var))
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes."""
         try:
             desc = self.coordinator.data.vars[self._var].description

@@ -526,6 +526,17 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         """Return the variables of the controller program."""
         return plc_vars(self.data)
 
+    def get_number(
+        self,
+        tag: str,
+        factor: float = 1.0,
+        precision: int = 0,
+        def_val: float | None = None,
+    ) -> float | None:
+        """Return a value like get_value(), None if it isn't a number."""
+        value = self.get_value(tag, factor, precision, def_val)
+        return value if isinstance(value, int | float) else None
+
     def get_value(
         self,
         tag: str,

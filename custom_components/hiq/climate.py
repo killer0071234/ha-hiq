@@ -253,7 +253,7 @@ class HiqThermostat(HiqEntity, ClimateEntity):
         )
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes."""
         data = {}
         # attributes with a zero / missing value are left out
