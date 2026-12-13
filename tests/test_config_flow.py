@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import Mock
+
 import pytest
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
@@ -14,6 +16,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 
 from custom_components.hiq.const import DOCS_URL
 from custom_components.hiq.const import DOMAIN
+from custom_components.hiq.config_flow import _coordinator
 from custom_components.hiq.coordinator import alc_variables
 from custom_components.hiq.coordinator import is_real_variable
 from custom_components.hiq.number import _decimals
@@ -1556,3 +1559,11 @@ class TestArrayVariables:
         assert event["attributes"]["friendly_name"] == (
             "room_level[2] (room_level[2] = 250)"
         )
+
+
+def test_custom_entities_only_in_options_flow() -> None:
+    """Test the custom entity steps refuse a flow without a config entry."""
+    handler = Mock(parent_handler=Mock(spec=[]))
+
+    with pytest.raises(TypeError):
+        _coordinator(handler)

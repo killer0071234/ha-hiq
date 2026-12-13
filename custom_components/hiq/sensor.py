@@ -90,7 +90,7 @@ async def async_setup_entry(
             async_add_entities(sensors)
 
     # add custom defined sensors
-    custom_entities: list = []
+    custom_entities: list[HiqSensorEntity] = []
     config = dict(entry.options)
     if config.get("sensor") is None:
         return
@@ -101,7 +101,7 @@ async def async_setup_entry(
             TEMPLATE_SENSOR_BASE_SCHEMA.schema, extra=vol.ALLOW_EXTRA
         )(sensor)
 
-        name_string: Template = sensor_config.get(CONF_NAME)
+        name_string: Template | None = sensor_config.get(CONF_NAME)
 
         value_string: str | None = sensor_config.get(CONF_VALUE_TEMPLATE)
 
@@ -118,7 +118,7 @@ async def async_setup_entry(
                 unique_id=unique_id,
                 entity_description=HiqSensorEntityDescription(
                     key=var,
-                    name=name_string.template,
+                    name=name_string.template if name_string is not None else None,
                     state_class=SensorStateClass(sensor_config[CONF_STATE_CLASS])
                     if sensor_config.get(CONF_STATE_CLASS) is not None
                     else None,
@@ -154,7 +154,8 @@ def _migrate_custom_sensor_unique_id(
         )
     ):
         return
-    entity = entity_registry.async_get(entity_id)
+    if (entity := entity_registry.async_get(entity_id)) is None:  # pragma: no cover
+        return
     device = dr.async_get(hass).async_get(entity.device_id or "")
     if device is None or not device.identifiers & dev_info["identifiers"]:
         return
@@ -214,6 +215,8 @@ def add_system_tags(
         )
     )
     # find different plc diagnostic vars
+    description: dict[str, Any]
+    translation_placeholders: dict[str, str] | None
     for key in coordinator.plc_vars:
         if var_prefix not in key:
             continue
@@ -286,7 +289,7 @@ def find_temperatures(
     """
     res: list[HiqSensorEntity] = []
     dev_info = DeviceInfo(
-        identifiers={(DOMAIN, f"{coordinator.data.plc_info.nad}.temperatures")},
+        identifiers={(DOMAIN, f"{coordinator.cybro.nad}.temperatures")},
         manufacturer=MANUFACTURER,
         name=f"c{coordinator.cybro.nad} temperatures",
         suggested_area=AREA_WEATHER,
@@ -298,6 +301,7 @@ def find_temperatures(
         **coordinator.via_device_info,
     )
 
+    description: dict[str, Any]
     for key in coordinator.plc_vars:
         if not (".op" in key or ".ts" in key or ".fc" in key):
             continue
@@ -364,7 +368,7 @@ def find_power_meter(
     eg: c1000.power_meter_power and so on.
     """
     res: list[HiqSensorEntity] = []
-    var_prefix = f"c{coordinator.data.plc_info.nad}.power_meter"
+    var_prefix = f"c{coordinator.cybro.nad}.power_meter"
     dev_info = DeviceInfo(
         identifiers={(DOMAIN, var_prefix)},
         manufacturer=MANUFACTURER,
@@ -479,7 +483,8 @@ def _power_meter_voltage_factor(
     return 1.0
 
 
-def _is_power_meter_ok(coordinator: HiqDataUpdateCoordinator, var: str):
+def _is_power_meter_ok(coordinator: HiqDataUpdateCoordinator, var: str) -> bool:
+    """Return True if the power meter of the variable reports no error."""
     # read during setup, before the platforms
     ge_name = f"{var.split('_')[0]}_meter_error"
     ge_val = coordinator.data.vars.get(ge_name)
@@ -661,11 +666,11 @@ class HiqSensorEntity(HiqEntity, SensorEntity):
     def __init__(
         self,
         coordinator: HiqDataUpdateCoordinator,
-        entity_description: HiqSensorEntityDescription | None = None,
+        entity_description: HiqSensorEntityDescription,
         unique_id: str | None = None,
         var_type: VarType = VarType.INT,
         val_fact: float = 1.0,
-        dev_info: DeviceInfo = None,
+        dev_info: DeviceInfo | None = None,
         value_template: Template | None = None,
     ) -> None:
         """Initialize a HIQ-Home sensor entity."""

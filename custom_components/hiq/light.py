@@ -183,9 +183,7 @@ def find_dimm_lights(
 
 def light_device_info(coordinator: HiqDataUpdateCoordinator, key: str) -> DeviceInfo:
     """Return the device info of a light output (eg: c1000.lc00_qx00)."""
-    versions = {"model": DEVICE_DESCRIPTION, "sw_version": DEVICE_SW_VERSION}
-    module = key.split("_")[0]
-    return DeviceInfo(
+    info = DeviceInfo(
         identifiers={(DOMAIN, key)},
         manufacturer=MANUFACTURER,
         name=f"Light {key}",
@@ -193,9 +191,13 @@ def light_device_info(coordinator: HiqDataUpdateCoordinator, key: str) -> Device
         configuration_url=MANUFACTURER_URL,
         entry_type=None,
         hw_version=DEVICE_HW_VERSION,
-        **(versions | module_device_info(coordinator, module)),
-        **coordinator.via_device_info,
+        model=DEVICE_DESCRIPTION,
+        sw_version=DEVICE_SW_VERSION,
     )
+    # module of the light, eg: c1000.lc00
+    info.update(module_device_info(coordinator, key.split("_")[0]))
+    info.update(coordinator.via_device_info)
+    return info
 
 
 def _is_dimm_light(var: str) -> bool:
@@ -231,9 +233,9 @@ class HiqUpdateLight(HiqEntity, LightEntity):
     def __init__(
         self,
         coordinator: HiqDataUpdateCoordinator,
-        entity_description: HiqLightEntityDescription | None = None,
+        entity_description: HiqLightEntityDescription,
         unique_id: str | None = None,
-        dev_info: DeviceInfo = None,
+        dev_info: DeviceInfo | None = None,
         dimming_out: str | None = None,
         rgb_hue_out: str | None = None,
         rgb_sat_out: str | None = None,
@@ -241,13 +243,14 @@ class HiqUpdateLight(HiqEntity, LightEntity):
         """Initialize HIQ-Home light."""
         super().__init__(coordinator=coordinator)
         self.entity_description = entity_description
-        self._attr_unique_id = unique_id or entity_description.key
+        self._var = unique_id or entity_description.key
+        self._attr_unique_id = self._var
         self._dimming_out = dimming_out
         self._rgb_hue_out = rgb_hue_out
         self._rgb_sat_out = rgb_sat_out
         self._attr_device_info = dev_info
-        LOGGER.debug(self._attr_unique_id)
-        self.poll_var(self._attr_unique_id)
+        LOGGER.debug(self._var)
+        self.poll_var(self._var)
         for var in (rgb_hue_out, rgb_sat_out):
             if var:
                 self.poll_var(var)
@@ -255,11 +258,11 @@ class HiqUpdateLight(HiqEntity, LightEntity):
         if dimming_out:
             self._attr_color_mode = ColorMode.BRIGHTNESS
             supported_color_modes.add(ColorMode.BRIGHTNESS)
-            LOGGER.debug("dimming light: %s", self._attr_unique_id)
+            LOGGER.debug("dimming light: %s", self._var)
         if rgb_hue_out and rgb_sat_out:
             self._attr_color_mode = ColorMode.HS
             supported_color_modes.add(ColorMode.HS)
-            LOGGER.debug("rgb light: %s", self._attr_unique_id)
+            LOGGER.debug("rgb light: %s", self._var)
 
         if not supported_color_modes:
             self._attr_color_mode = ColorMode.ONOFF
@@ -278,7 +281,7 @@ class HiqUpdateLight(HiqEntity, LightEntity):
         sat = self.coordinator.data.vars.get(self._rgb_sat_out)
         if sat is None or sat.value == "?" or hue is None or hue.value == "?":
             return None
-        return [int(int(hue.value) * 3.6), int(sat.value)]
+        return (int(int(hue.value) * 3.6), int(sat.value))
 
     @property
     def brightness(self) -> int | None:
@@ -287,30 +290,36 @@ class HiqUpdateLight(HiqEntity, LightEntity):
             return None
         res = self.coordinator.data.vars.get(self._dimming_out)
         if res is None or res.value == "?":
-            LOGGER.debug("%s -> unknown brightness", self._attr_unique_id)
+            LOGGER.debug("%s -> unknown brightness", self._var)
             return None
         # integer math, rounding half up: 50 % is 128 (not 127.4999...)
         return (int(res.value) * 255 + 50) // 100
 
     @property
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
         """Return the state of the light."""
-        return self.coordinator.get_value(self._attr_unique_id, 1.0, 0, None)
+        # None for "?" or a value that isn't a number
+        value = self.coordinator.get_number(self._var)
+        return None if value is None else bool(value)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn off the light."""
-        await self.coordinator.async_write_var(self.unique_id, "0")
+        await self.coordinator.async_write_var(self._var, "0")
         await self.coordinator.async_refresh()
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on the light."""
-        LOGGER.debug("Light '%s' -> %s", self._attr_unique_id, kwargs)
-        if ATTR_BRIGHTNESS in kwargs:
+        LOGGER.debug("Light '%s' -> %s", self._var, kwargs)
+        if ATTR_BRIGHTNESS in kwargs and self._dimming_out is not None:
             await self.coordinator.async_write_var(
                 self._dimming_out,
                 str(max(1, (int(kwargs[ATTR_BRIGHTNESS]) * 100 + 127) // 255)),
             )
-        if ATTR_HS_COLOR in kwargs:
+        if (
+            ATTR_HS_COLOR in kwargs
+            and self._rgb_hue_out is not None
+            and self._rgb_sat_out is not None
+        ):
             hue, sat = kwargs[ATTR_HS_COLOR]
             await self.coordinator.async_write_var(
                 self._rgb_hue_out, str(int(int(hue) / 3.6))
@@ -318,7 +327,7 @@ class HiqUpdateLight(HiqEntity, LightEntity):
             await self.coordinator.async_write_var(self._rgb_sat_out, str(int(sat)))
         if not kwargs:
             if self._dimming_out is None:
-                await self.coordinator.async_write_var(self.unique_id, "1")
+                await self.coordinator.async_write_var(self._var, "1")
             else:
                 await self.coordinator.async_write_var(self._dimming_out, "100")
         await self.coordinator.async_refresh()
@@ -327,12 +336,12 @@ class HiqUpdateLight(HiqEntity, LightEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes."""
         try:
-            desc = self.coordinator.data.vars[self._attr_unique_id].description
+            desc = self.coordinator.data.vars[self._var].description
         except KeyError:
             desc = "?"
         return {
             ATTR_DESCRIPTION: desc,
-            ATTR_VARIABLE: self._attr_unique_id,
+            ATTR_VARIABLE: self._var,
         }
 
 
@@ -379,12 +388,14 @@ class HiqColorChannelLight(HiqUpdateLight, RestoreEntity):
         # a changed color mode needs a new light, see _handle_coordinator_update
         if self._color_mode_var in coordinator.plc_vars:
             self.poll_var(self._color_mode_var)
-        LOGGER.debug("%s color mode -> %s", self._attr_unique_id, color_mode)
+        LOGGER.debug("%s color mode -> %s", self._var, color_mode)
+        mode = ColorMode.BRIGHTNESS
         if color_mode == "1":
-            self._attr_color_mode = ColorMode.HS
+            mode = ColorMode.HS
         elif color_mode == "2":
-            self._attr_color_mode = ColorMode.COLOR_TEMP
-        self._attr_supported_color_modes = {self._attr_color_mode}
+            mode = ColorMode.COLOR_TEMP
+        self._attr_color_mode = mode
+        self._attr_supported_color_modes = {mode}
 
     @callback
     def _handle_coordinator_update(self) -> None:
@@ -450,7 +461,7 @@ class HiqColorChannelLight(HiqUpdateLight, RestoreEntity):
             percent = (int(kelvin) - COLOR_TEMP_MIN_KELVIN) * 100 / span
             tags[f"{self._module}_rgb_hue"] = str(round(min(100, max(0, percent))))
         tags[f"{self._module}_rgb_req"] = "1"
-        LOGGER.debug("Light '%s' color -> %s", self._attr_unique_id, tags)
+        LOGGER.debug("Light '%s' color -> %s", self._var, tags)
         await self.coordinator.async_write_vars(tags)
         if hs_color is not None:
             self._hs = (float(hs_color[0]), float(hs_color[1]))

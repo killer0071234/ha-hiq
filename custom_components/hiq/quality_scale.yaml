@@ -77,7 +77,7 @@ rules:
   async-dependency: done
   inject-websession: done
   strict-typing:
-    status: todo
+    status: done
     comment: |
-      mypy --strict runs in CI, the cybro library is typed (py.typed). The
-      platforms listed with ignore_errors in pyproject.toml are typed next.
+      mypy --strict runs in CI on the whole integration (pyproject.toml), the
+      cybro library is typed (py.typed).

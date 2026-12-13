@@ -6,7 +6,7 @@ import time
 from collections import deque
 from dataclasses import asdict
 from collections.abc import Callable, Iterable
-from typing import Any
+from typing import Any, overload
 from cybro import Cybro
 from cybro import CybroDirect
 from cybro import CybroConnectionTimeoutError
@@ -526,6 +526,26 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         """Return the variables of the controller program."""
         return plc_vars(self.data)
 
+    @property
+    def alc_file(self) -> str | None:
+        """Return the allocation file of the program, None if not read."""
+        plc_info = self.data.plc_info
+        return plc_info.alc_file if plc_info is not None else None
+
+    @overload
+    def get_number(
+        self, tag: str, factor: float = ..., precision: int = ..., *, def_val: float
+    ) -> float: ...
+
+    @overload
+    def get_number(
+        self,
+        tag: str,
+        factor: float = ...,
+        precision: int = ...,
+        def_val: None = None,
+    ) -> float | None: ...
+
     def get_number(
         self,
         tag: str,
@@ -533,9 +553,22 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
         precision: int = 0,
         def_val: float | None = None,
     ) -> float | None:
-        """Return a value like get_value(), None if it isn't a number."""
+        """Return a value like get_value(), def_val if it isn't a number."""
         value = self.get_value(tag, factor, precision, def_val)
-        return value if isinstance(value, int | float) else None
+        return value if isinstance(value, int | float) else def_val
+
+    @overload
+    def get_int(self, tag: str, def_val: int) -> int: ...
+
+    @overload
+    def get_int(self, tag: str, def_val: None = None) -> int | None: ...
+
+    def get_int(self, tag: str, def_val: int | None = None) -> int | None:
+        """Return a value as a whole number (rounded), def_val if it isn't a number."""
+        value = self.get_value(tag, def_val=def_val)
+        if isinstance(value, float) and value.is_integer():
+            return int(value)
+        return value if isinstance(value, int) else def_val
 
     def get_value(
         self,
