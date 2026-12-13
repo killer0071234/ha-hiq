@@ -5,6 +5,7 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
+from homeassistant.components.light import DATA_COMPONENT as LIGHT_DATA_COMPONENT
 from cybro import CybroError
 from homeassistant.components.light import ColorMode
 from homeassistant.core import HomeAssistant, State
@@ -211,6 +212,9 @@ async def test_dimmable_light_unknown_brightness(
     state = hass.states.get(DIMMER)
     assert state.state == "unknown"
     assert state.attributes.get("brightness") is None
+    # Home Assistant reads the brightness only while the light is on
+    entity = hass.data[LIGHT_DATA_COMPONENT].get_entity(DIMMER)
+    assert entity.brightness is None
 
 
 async def test_second_rgb_channel(
