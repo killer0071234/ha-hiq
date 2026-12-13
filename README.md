@@ -265,7 +265,7 @@ home (default: Home).
 - When everybody left, nothing more is written: the controller turns presence
   off after its timeout (`presence_timeout`, default 300 s), as with the app.
 - The controller only uses the signal when `presence_phone_enable` is on. If it
-  is off, a repair in **Settings > System > Repairs** turns it on.
+  is off, a repair in **Settings → System → Repairs** turns it on.
 - Leave the persons empty to stop sending the signal.
 
 The location comes from the persons' trackers, e.g. the Home Assistant
