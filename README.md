@@ -9,9 +9,7 @@
 
 Control your **HIQ home automation** from Home Assistant: lights, blinds,
 thermostats, scenes and the diagnostics of HIQ controllers (Cybro-2 / Cybro-3
-PLCs running the HIQ software from Robotina d.o.o. / Cybrotech). Installations
-by Tremak, an integrator that runs a customized but HIQ-compatible program on
-these controllers, work as well.
+PLCs running the HIQ software from Robotina d.o.o. / Cybrotech).
 
 - **Local only.** Talks to the controllers in your network, no cloud.
 - **Set up in the UI.** Controllers in the network are found automatically.
