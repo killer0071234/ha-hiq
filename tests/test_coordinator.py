@@ -79,6 +79,44 @@ async def test_get_value_unknown(
     assert coordinator.get_value("c1000.not_polled", def_val=8) == 8
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    # rounded to the precision like get_value(), 0 digits by default
+    [("21", 21.0), ("21.4", 21.0), ("21.6", 22.0), ("?", 7.0), ("abc", 7.0)],
+)
+async def test_get_number(
+    coordinator: HiqDataUpdateCoordinator,
+    controller: FakeController,
+    raw: str,
+    expected: float,
+) -> None:
+    """Test only numbers are returned, the default for anything else."""
+    await _value(coordinator, controller, raw)
+
+    assert coordinator.get_number(VAR, def_val=7.0) == expected
+    assert coordinator.get_number(VAR) == (None if expected == 7.0 else expected)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    # rounded like get_value(): a value written as 3.0 is 3 too
+    [("3", 3), ("3.0", 3), ("3.6", 4), ("?", 7), ("abc", 7)],
+)
+async def test_get_int(
+    coordinator: HiqDataUpdateCoordinator,
+    controller: FakeController,
+    raw: str,
+    expected: int,
+) -> None:
+    """Test only whole numbers are returned, the default for anything else."""
+    await _value(coordinator, controller, raw)
+
+    assert coordinator.get_int(VAR, def_val=7) == expected
+    value = coordinator.get_int(VAR)
+    assert value == (None if expected == 7 else expected)
+    assert value is None or type(value) is int
+
+
 async def test_get_template_value(
     hass: HomeAssistant,
     coordinator: HiqDataUpdateCoordinator,

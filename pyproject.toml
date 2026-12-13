@@ -19,16 +19,6 @@ warn_unreachable = true
 module = "homeassistant.*"
 implicit_reexport = true
 
-# Not typed yet, one module after the other is taken off this list
-[[tool.mypy.overrides]]
-module = [
-    "custom_components.hiq.climate",
-    "custom_components.hiq.config_flow",
-    "custom_components.hiq.light",
-    "custom_components.hiq.number",
-    "custom_components.hiq.sensor",
-]
-ignore_errors = true
 
 [tool.coverage.run]
 source = ["custom_components"]

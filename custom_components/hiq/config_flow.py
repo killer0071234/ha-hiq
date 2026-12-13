@@ -6,7 +6,7 @@ import ipaddress
 import uuid
 from collections.abc import Callable
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 import probatio as vol
 from cybro import Cybro
@@ -14,6 +14,7 @@ from cybro import CybroConnectionError
 from cybro import CybroDirect
 from cybro import CybroError
 from cybro import Device
+from cybro import VarType
 from cybro.abus import AbusResponseError
 from cybro.abus import scan
 from homeassistant.components import websocket_api
@@ -95,6 +96,8 @@ from .const import DEFAULT_BINARY_SENSOR_TEMPLATE
 from .const import DEFAULT_PRESENCE_ZONES
 from .const import DOMAIN
 from .const import LOGGER
+from .coordinator import HiqConfigEntry
+from .coordinator import HiqDataUpdateCoordinator
 from .coordinator import alc_variables
 from .coordinator import is_real_variable
 from .coordinator import loaded_coordinator
@@ -148,10 +151,27 @@ def _array_sizes(handler: SchemaCommonFlowHandler) -> dict[str, int]:
     }
 
 
+def _coordinator(handler: SchemaCommonFlowHandler) -> HiqDataUpdateCoordinator:
+    """Return the coordinator of the entry, the custom entities are options."""
+    parent = handler.parent_handler
+    if not isinstance(parent, SchemaOptionsFlowHandler):
+        raise TypeError("custom entities are edited in the options flow")
+    entry: HiqConfigEntry = parent.config_entry
+    return entry.runtime_data
+
+
+def _pop_omitted(
+    item: dict[str, Any], schema: vol.Schema, user_input: dict[str, Any]
+) -> None:
+    """Remove the old values of the optional fields left empty in the form."""
+    for key in schema.schema:
+        if isinstance(key, vol.Optional) and key.schema not in user_input:
+            item.pop(key.schema, None)
+
+
 def _alc_file(handler: SchemaCommonFlowHandler) -> str | None:
     """Return the allocation file of the controller."""
-    coordinator = handler.parent_handler.config_entry.runtime_data
-    return coordinator.data.plc_info.alc_file
+    return _coordinator(handler).alc_file
 
 
 def _tag_selector(handler: SchemaCommonFlowHandler) -> SelectSelector:
@@ -160,7 +180,7 @@ def _tag_selector(handler: SchemaCommonFlowHandler) -> SelectSelector:
     An array is listed once with its range, eg: scene_status[0..31]; its
     element is chosen with the array index field.
     """
-    coordinator = handler.parent_handler.config_entry.runtime_data
+    coordinator = _coordinator(handler)
     var_prefix = f"c{handler.options.get(CONF_ADDRESS)}."
     sizes = _array_sizes(handler)
 
@@ -459,7 +479,7 @@ async def _async_check_scgi(hass: HomeAssistant, options: dict[str, Any]) -> Non
         raise ControllerError("cannot_connect") from None
 
     # scgi server 3.x reports a running controller as "ok", 2.x as "run"
-    if device.plc_info.plc_status not in ("ok", "run"):
+    if device.plc_info is None or device.plc_info.plc_status not in ("ok", "run"):
         raise ControllerError("plc_not_existing")
 
 
@@ -489,7 +509,9 @@ async def _async_check_direct(
         raise ControllerError("no_program")
 
 
-async def _async_get_device(hass, host: str, port: int, address: int) -> Device:
+async def _async_get_device(
+    hass: HomeAssistant, host: str, port: int, address: int
+) -> Device:
     """Get device information from Cybro device."""
     session = async_get_clientsession(hass)
     cybro = Cybro(host, port=port, session=session, nad=address)
@@ -617,9 +639,9 @@ async def validate_select_entity(
     platform, index = _parse_entity_key(user_input[CONF_INDEX])
     handler.flow_state["_idx"] = index
     # the edit form has no variable, the preview takes it from the context
-    handler.parent_handler.context[PREVIEW_TAG] = handler.options[platform][index][
-        CONF_TAG
-    ]
+    # the flow context takes extra keys, its TypedDict doesn't list them
+    context = cast(dict[str, Any], handler.parent_handler.context)
+    context[PREVIEW_TAG] = handler.options[platform][index][CONF_TAG]
     # the next step is chosen from the options only
     handler.options[EDIT_PLATFORM] = platform
     return {}
@@ -652,10 +674,7 @@ async def validate_sensor_edit(
     # In this case, we want to add a sub-item so we update the options directly,
     # including popping omitted optional schema items.
     sensor.update(user_input)
-    for key in DATA_SCHEMA_EDIT_SENSOR.schema:
-        if isinstance(key, vol.Optional) and key not in user_input:
-            # Key not present, delete keys old value (if present) too
-            sensor.pop(key, None)
+    _pop_omitted(sensor, DATA_SCHEMA_EDIT_SENSOR, user_input)
     return {}
 
 
@@ -678,9 +697,7 @@ async def validate_binary_sensor_edit(
     if user_input.get(CONF_NAME) is None:
         user_input[CONF_NAME] = binary_sensor[CONF_TAG]
     binary_sensor.update(user_input)
-    for key in DATA_SCHEMA_EDIT_BINARY_SENSOR.schema:
-        if isinstance(key, vol.Optional) and key not in user_input:
-            binary_sensor.pop(key, None)
+    _pop_omitted(binary_sensor, DATA_SCHEMA_EDIT_BINARY_SENSOR, user_input)
     return {}
 
 
@@ -729,7 +746,7 @@ def _check_number(user_input: dict[str, Any], real: bool) -> None:
     scale = user_input[CONF_SCALE]
 
     def is_multiple(value: float) -> bool:
-        return abs(value / scale - round(value / scale)) <= 1e-6
+        return bool(abs(value / scale - round(value / scale)) <= 1e-6)
 
     if not is_multiple(user_input[CONF_STEP]):
         raise SchemaFlowError("number_step_scale")
@@ -773,9 +790,7 @@ async def validate_number_edit(
     if user_input.get(CONF_NAME) is None:
         user_input[CONF_NAME] = number[CONF_TAG]
     number.update(user_input)
-    for key in DATA_SCHEMA_EDIT_NUMBER.schema:
-        if isinstance(key, vol.Optional) and key not in user_input:
-            number.pop(key, None)
+    _pop_omitted(number, DATA_SCHEMA_EDIT_NUMBER, user_input)
     return {}
 
 
@@ -980,7 +995,9 @@ def ws_start_preview(
         except TemplateError as err:
             preview["error"] = str(err)
         else:
-            preview["state"] = {True: "on", False: "off"}.get(is_on, "unknown")
+            preview["state"] = (
+                "unknown" if is_on is None else ("on" if is_on else "off")
+            )
             # the raw value next to the name, to see what the template got
             preview["attributes"] = {
                 **attributes,
@@ -989,7 +1006,7 @@ def ws_start_preview(
         connection.send_message(websocket_api.event_message(msg["id"], preview))
 
     # poll the variable while the preview is shown
-    coordinator.add_vars({var: 0})
+    coordinator.add_vars({var: VarType.STR})
     remove_listener = coordinator.async_add_listener(async_send_preview)
 
     @callback
@@ -1045,10 +1062,12 @@ class HiqFlowHandler(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Choose a HIQ controller found on the LAN, or enter the NAD."""
+        # only reached after the scan found controllers
+        found = self._found or {}
         if user_input is not None:
             if user_input[CONF_CONTROLLER] == CHOICE_MANUAL:
                 return await self.async_step_direct()
-            self._discovered = self._found[int(user_input[CONF_CONTROLLER])]
+            self._discovered = found[int(user_input[CONF_CONTROLLER])]
             # aborts if the controller is offered under Discovered
             await self.async_set_unique_id(f"c{self._discovered[CONF_ADDRESS]}")
             return await self.async_step_discovery_confirm()
@@ -1057,7 +1076,7 @@ class HiqFlowHandler(ConfigFlow, domain=DOMAIN):
                 value=str(nad),
                 label=f"c{nad} ({data[CONF_IP_ADDRESS]}, HIQ {data[CONF_VERSION]})",
             )
-            for nad, data in self._found.items()
+            for nad, data in found.items()
         ]
         choices.append(SelectOptionDict(value=CHOICE_MANUAL, label=CHOICE_MANUAL))
         return self.async_show_form(
@@ -1232,9 +1251,8 @@ class HiqFlowHandler(ConfigFlow, domain=DOMAIN):
 
     def _discovered_options(self, user_input: dict[str, Any]) -> dict[str, Any]:
         """Return the options of the found controller (found by broadcast)."""
-        return _direct_options(
-            {**user_input, CONF_ADDRESS: self._discovered[CONF_ADDRESS]}
-        )
+        discovered = self._discovered or {}
+        return _direct_options({**user_input, CONF_ADDRESS: discovered[CONF_ADDRESS]})
 
     def _description_placeholders(self, step_id: str) -> dict[str, str] | None:
         """Return the placeholders of a form."""
@@ -1274,7 +1292,7 @@ class HiqFlowHandler(ConfigFlow, domain=DOMAIN):
                 errors[field] = err.error
             else:
                 return self._async_finish(options)
-        suggested = user_input
+        suggested: Mapping[str, Any] | None = user_input
         if suggested is None and self.source == SOURCE_RECONFIGURE:
             suggested = self._get_reconfigure_entry().options
         return self.async_show_form(

@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
-from datetime import datetime
 from functools import partial
 from typing import Any
 from re import search
@@ -28,7 +27,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.typing import StateType
 
 from . import get_write_req_th
 from .const import ATTR_DESCRIPTION
@@ -93,7 +91,7 @@ def add_custom_numbers(
     """Return the user defined numbers of the config entry options."""
     var_prefix = f"c{coordinator.cybro.nad}."
     dev_info = custom_device_info(coordinator)
-    alc_file = coordinator.data.plc_info.alc_file
+    alc_file = coordinator.alc_file
     res: list[HiqNumberEntity] = []
     for number in entry.options.get(NUMBER_DOMAIN, []):
         scale, step = number[CONF_SCALE], number[CONF_STEP]
@@ -338,7 +336,7 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
     def __init__(
         self,
         coordinator: HiqDataUpdateCoordinator,
-        entity_description: HiqNumberEntityDescription | None = None,
+        entity_description: NumberEntityDescription,
         unique_id: str | None = None,
         var_type: VarType = VarType.INT,
         mode: NumberMode = NumberMode.BOX,
@@ -346,7 +344,7 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
         display_precision: int = 1,
         var_write_req: str | None = None,
         write_tags: Callable[[int], dict[str, str]] | None = None,
-        dev_info: DeviceInfo = None,
+        dev_info: DeviceInfo | None = None,
         real: bool = False,
     ) -> None:
         """Initialize a HIQ-Home number entity."""
@@ -370,9 +368,9 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
         self._attr_native_step = entity_description.native_step or self._val_fact
 
     @property
-    def native_value(self) -> datetime | StateType | None:
-        """Return the state of the number."""
-        return self.coordinator.get_value(
+    def native_value(self) -> float | None:
+        """Return the state of the number, None if it isn't a number."""
+        return self.coordinator.get_number(
             self._var,
             self._val_fact,
             self._attr_suggested_display_precision,
@@ -393,12 +391,14 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
     async def async_set_native_value(self, value: float) -> None:
         """Set new number value."""
         # the controller stores scaled values as integer (e.g. 0.1 °C steps)
-        new_val: int | str = round(value / self._val_fact)
+        scaled = round(value / self._val_fact)
+        new_val = str(scaled)
         if self._real:
             # a real variable takes the exact value, eg: 21.55 with scale 1
             new_val = format(Decimal(str(value)) / Decimal(str(self._val_fact)), "f")
         if self._write_tags:
-            tags = self._write_tags(new_val)
+            # module parameters, never real variables
+            tags = self._write_tags(scaled)
             LOGGER.debug("write value: %s -> %s", self._var, tags)
             await self.coordinator.async_write_vars(tags)
         elif self._var_write_req:
@@ -410,7 +410,7 @@ class HiqNumberEntity(HiqEntity, NumberEntity):
             )
             await self.coordinator.async_write_vars(
                 {
-                    self._var: str(new_val),
+                    self._var: new_val,
                     self._var_write_req: "1",
                 }
             )

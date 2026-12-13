@@ -160,20 +160,19 @@ class HiqThermostat(HiqEntity, ClimateEntity):
     def _controller_hvac_mode(self) -> HVACMode | None:
         """Return the hvac mode of the controller, None if it is unexpected."""
         return CYBRO_TO_HA_HVAC_MODE_MAP.get(
-            self.coordinator.get_value(f"{self._nad}.hvac_mode", def_val=1)
+            self.coordinator.get_int(f"{self._nad}.hvac_mode", def_val=1)
         )
 
     @property
     def current_temperature(self) -> float | None:
         """Return the reported current temperature for the device."""
-        return self.coordinator.get_value(f"{self._prefix}_temperature", 0.1, 1)
+        return self.coordinator.get_number(f"{self._prefix}_temperature", 0.1, 1)
 
     @property
     def current_humidity(self) -> float | None:
         """Return the current humidity."""
-        humidity = self.coordinator.get_value(f"{self._prefix}_humidity", 1.0, 0)
-        # get_value returns the raw string if the value is not numeric
-        if isinstance(humidity, (int, float)) and humidity > 0:
+        humidity = self.coordinator.get_number(f"{self._prefix}_humidity")
+        if humidity is not None and humidity > 0:
             return humidity
         return None
 
@@ -181,7 +180,7 @@ class HiqThermostat(HiqEntity, ClimateEntity):
     def hvac_action(self) -> HVACAction | None:
         """Return the hvac action."""
         mode = self._controller_hvac_mode
-        output = self.coordinator.get_value(f"{self._prefix}_output", def_val=0)
+        output = self.coordinator.get_int(f"{self._prefix}_output", def_val=0)
         if mode == HVACMode.HEAT:
             return CYBRO_TO_HA_HVAC_ACTION_HEAT_MAP.get(output)
         if mode == HVACMode.COOL:
@@ -193,23 +192,25 @@ class HiqThermostat(HiqEntity, ClimateEntity):
     @property
     def min_temp(self) -> float:
         """Return the minimum temperature, the actual value from the thermostat."""
-        return self.coordinator.get_value(f"{self._prefix}_setpoint_lo", 0.1, 1, 0.0)
+        return self.coordinator.get_number(
+            f"{self._prefix}_setpoint_lo", 0.1, 1, def_val=0.0
+        )
 
     @property
     def max_temp(self) -> float:
         """Return the maximum temperature, the actual value from the thermostat."""
-        return self.coordinator.get_value(f"{self._prefix}_setpoint_hi", 0.1, 1, 40.0)
+        return self.coordinator.get_number(
+            f"{self._prefix}_setpoint_hi", 0.1, 1, def_val=40.0
+        )
 
     @property
     def target_temperature(self) -> float | None:
         """Return the target temperature for the device."""
-        if sp := self.coordinator.get_value(
-            f"{self._prefix}_setpoint_active", 0.1, 1, None
-        ):
+        if sp := self.coordinator.get_number(f"{self._prefix}_setpoint_active", 0.1, 1):
             return sp
         if self.preset_mode in (PRESET_BOOST, PRESET_COMFORT):
-            return self.coordinator.get_value(f"{self._prefix}_setpoint", 0.1, 1)
-        return self.coordinator.get_value(f"{self._prefix}_setpoint_idle", 0.1, 1)
+            return self.coordinator.get_number(f"{self._prefix}_setpoint", 0.1, 1)
+        return self.coordinator.get_number(f"{self._prefix}_setpoint_idle", 0.1, 1)
 
     @property
     def hvac_mode(self) -> HVACMode | None:
@@ -231,9 +232,7 @@ class HiqThermostat(HiqEntity, ClimateEntity):
         if self._controller_hvac_mode not in (HVACMode.HEAT, HVACMode.COOL):
             return None
         # allow boost only if fan max is enabled on thermostat
-        fan_options = self.coordinator.get_value(
-            f"{self._prefix}_fan_options", 1.0, 0, 0
-        )
+        fan_options = self.coordinator.get_int(f"{self._prefix}_fan_options") or 0
         if fan_options >> 4 & 1:
             return SUPPORT_PRESET_MODES_ALL
         return SUPPORT_PRESET_MODES
@@ -249,7 +248,7 @@ class HiqThermostat(HiqEntity, ClimateEntity):
         if self.coordinator.get_value(f"{self._prefix}_fan_limit", 1.0, 0, 0) == 4:
             return PRESET_BOOST
         return CYBRO_TO_HA_PRESET_MAP.get(
-            self.coordinator.get_value(f"{self._prefix}_active", def_val=0)
+            self.coordinator.get_int(f"{self._prefix}_active", def_val=0)
         )
 
     @property
@@ -296,7 +295,7 @@ class HiqThermostat(HiqEntity, ClimateEntity):
         else:
             setpoint = f"{self._prefix}_setpoint"
 
-        tags: dict[str, int | str] = {setpoint: int(temperature * 10.0)}
+        tags = {setpoint: str(int(temperature * 10.0))}
         if req := get_write_req_th(setpoint, self._prefix):
             tags[req] = "1"
         await self.coordinator.async_write_vars(tags)
