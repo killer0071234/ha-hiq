@@ -109,6 +109,11 @@ LOGGER = logging.getLogger(__package__)
 SCAN_INTERVAL = timedelta(seconds=10)
 SCAN_INTERVAL_ADDON = timedelta(seconds=5)
 SCAN_INTERVAL_DIRECT = timedelta(seconds=5)
+# the update interval set in the options [s], replaces the default above;
+# at most well below presence_timeout (default 300 s), the presence signal
+# is written with every refresh
+SCAN_INTERVAL_MIN = 1
+SCAN_INTERVAL_MAX = 120
 # A-bus broadcast scan for new controllers
 SCAN_INTERVAL_DISCOVERY = timedelta(minutes=15)
 

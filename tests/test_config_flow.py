@@ -224,7 +224,7 @@ def _custom_entities(hass: HomeAssistant, entry: MockConfigEntry) -> list[str]:
 async def test_options_flow_menu(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
-    """Test the options menu offers to add, edit and remove custom entities."""
+    """Test the options menu: custom entities, presence and polling."""
     result = await hass.config_entries.options.async_init(init_integration.entry_id)
 
     assert result["type"] is FlowResultType.MENU
@@ -233,6 +233,7 @@ async def test_options_flow_menu(
         "select_edit_entity",
         "remove_entity",
         "presence",
+        "polling",
     ]
 
 

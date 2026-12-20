@@ -5,7 +5,8 @@ from __future__ import annotations
 import time
 from collections import deque
 from dataclasses import asdict
-from collections.abc import Callable, Iterable
+from datetime import timedelta
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any, overload
 from cybro import Cybro
 from cybro import CybroDirect
@@ -25,6 +26,7 @@ from homeassistant.const import CONF_HOST
 from homeassistant.const import CONF_IP_ADDRESS
 from homeassistant.const import CONF_PASSWORD
 from homeassistant.const import CONF_PORT
+from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import Event
 from homeassistant.core import EventStateChangedData
 from homeassistant.core import HomeAssistant
@@ -84,6 +86,22 @@ def is_real_variable(alc_file: str | None, tag: str) -> bool:
 type HiqConfigEntry = ConfigEntry[HiqDataUpdateCoordinator]
 
 
+def default_scan_interval(options: Mapping[str, Any]) -> timedelta:
+    """Return the update interval of the connection, without the option."""
+    if options.get(CONF_CONNECTION) == CONNECTION_DIRECT:
+        return SCAN_INTERVAL_DIRECT
+    if options[CONF_HOST] in (DEFAULT_HOST, "localhost", "127.0.0.1", "::1"):
+        return SCAN_INTERVAL_ADDON
+    return SCAN_INTERVAL
+
+
+def scan_interval(options: Mapping[str, Any]) -> timedelta:
+    """Return the update interval: the option, else that of the connection."""
+    if (seconds := options.get(CONF_SCAN_INTERVAL)) is not None:
+        return timedelta(seconds=seconds)
+    return default_scan_interval(options)
+
+
 def loaded_coordinator(
     hass: HomeAssistant, entry_id: str
 ) -> HiqDataUpdateCoordinator | None:
@@ -121,7 +139,6 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
                 password=options.get(CONF_PASSWORD),
             )
             self._target = f"controller c{options[CONF_ADDRESS]}"
-            update_interval = SCAN_INTERVAL_DIRECT
         else:
             self.cybro = Cybro(
                 options[CONF_HOST],
@@ -130,13 +147,7 @@ class HiqDataUpdateCoordinator(DataUpdateCoordinator[HiqDevice]):
                 session=async_get_clientsession(hass),
             )
             self._target = "Cybro scgi server"
-            is_local = options[CONF_HOST] in (
-                DEFAULT_HOST,
-                "localhost",
-                "127.0.0.1",
-                "::1",
-            )
-            update_interval = SCAN_INTERVAL_ADDON if is_local else SCAN_INTERVAL
+        update_interval = scan_interval(options)
         self.unique_id = "c" + str(options[CONF_ADDRESS])
         self.unsub: Callable[[], None] | None = None
         self.device_id: str | None = None
