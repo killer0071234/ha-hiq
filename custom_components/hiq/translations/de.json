@@ -336,7 +336,7 @@
       },
       "polling": {
         "title": "Aktualisierungsintervall",
-        "description": "Wie oft die Werte von der Steuerung gelesen werden. Leer lassen für den Standard der Verbindung: 5 s für eine direkt verbundene Steuerung oder einen scgi-Server auf dem Home-Assistant-Host, 10 s für einen scgi-Server auf einem anderen Host. Tastendrücke und andere gesendete Ereignisse kommen in jedem Fall sofort an. Mit eingerichteter Anwesenheit wird das Signal bei jeder Aktualisierung gesendet, halte das Intervall daher deutlich unter dem Anwesenheits-Timeout der Steuerung (Standard 300 s).",
+        "description": "Wie oft die Werte von der Steuerung gelesen werden. Leer lassen für den Standard der Verbindung: 5 s für eine direkt verbundene Steuerung oder einen scgi-Server auf dem Home-Assistant-Host, 10 s für einen scgi-Server auf einem anderen Host. Bei direkter Verbindung kommen Tastendrücke und andere gesendete Ereignisse weiterhin sofort an. Mit eingerichteter Anwesenheit wird das Signal bei jeder Aktualisierung gesendet, halte das Intervall daher deutlich unter dem Anwesenheits-Timeout der Steuerung (Standard 300 s).",
         "data": {
           "scan_interval": "Aktualisierungsintervall"
         },

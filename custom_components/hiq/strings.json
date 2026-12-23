@@ -336,7 +336,7 @@
       },
       "polling": {
         "title": "Update interval",
-        "description": "How often the values are read from the controller. Leave empty for the default of the connection: 5 s for a directly connected controller or an scgi server on the Home Assistant host, 10 s for an scgi server on another host. Button presses and other pushed events arrive at once in any case. With presence set up, the signal is sent with every refresh, so keep the interval well below the presence timeout of the controller (default 300 s).",
+        "description": "How often the values are read from the controller. Leave empty for the default of the connection: 5 s for a directly connected controller or an scgi server on the Home Assistant host, 10 s for an scgi server on another host. With a direct connection, button presses and other pushed events still arrive at once. With presence set up, the signal is sent with every refresh, so keep the interval well below the presence timeout of the controller (default 300 s).",
         "data": {
           "scan_interval": "Update interval"
         },
