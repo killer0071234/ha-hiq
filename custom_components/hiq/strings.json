@@ -148,7 +148,8 @@
           "add_entity": "Add custom entity",
           "select_edit_entity": "Edit custom entity",
           "remove_entity": "Remove custom entities",
-          "presence": "Presence"
+          "presence": "Presence",
+          "polling": "Update interval"
         }
       },
       "add_entity": {
@@ -331,6 +332,16 @@
           "name": "Name of the binary sensor in Home Assistant.",
           "value_template": "The raw value of the variable is value (text). Default: on when it is not 0. Examples: {{ value | float(0) == 0 }} inverted, {{ value | int(0) > 100 }} above 100, {{ value | int(0) != 1 }} not 1, {{ value | int(0) | bitwise_and(4) > 0 }} bit 2.",
           "device_class": "Type of the binary sensor. Sets the icon and the shown states, e.g. Open / Closed for a window."
+        }
+      },
+      "polling": {
+        "title": "Update interval",
+        "description": "How often the values are read from the controller. Leave empty for the default of the connection: 5 s for a directly connected controller or an scgi server on the Home Assistant host, 10 s for an scgi server on another host. With a direct connection, button presses and other pushed events still arrive at once. With presence set up, the signal is sent with every refresh, so keep the interval well below the presence timeout of the controller (default 300 s).",
+        "data": {
+          "scan_interval": "Update interval"
+        },
+        "data_description": {
+          "scan_interval": "Seconds between two reads of the values, 1 to 120."
         }
       },
       "presence": {

@@ -44,6 +44,7 @@ from homeassistant.const import CONF_NAME
 from homeassistant.const import CONF_OPTIONS
 from homeassistant.const import CONF_PASSWORD
 from homeassistant.const import CONF_PORT
+from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.const import CONF_UNIQUE_ID
 from homeassistant.const import CONF_UNIT_OF_MEASUREMENT
 from homeassistant.const import CONF_VALUE_TEMPLATE
@@ -96,9 +97,12 @@ from .const import DEFAULT_BINARY_SENSOR_TEMPLATE
 from .const import DEFAULT_PRESENCE_ZONES
 from .const import DOMAIN
 from .const import LOGGER
+from .const import SCAN_INTERVAL_MAX
+from .const import SCAN_INTERVAL_MIN
 from .coordinator import HiqConfigEntry
 from .coordinator import HiqDataUpdateCoordinator
 from .coordinator import alc_variables
+from .coordinator import default_scan_interval
 from .coordinator import is_real_variable
 from .coordinator import loaded_coordinator
 from .discovery import CONF_VERSION
@@ -850,12 +854,50 @@ async def validate_presence(
     return user_input
 
 
+async def get_polling_schema(handler: SchemaCommonFlowHandler) -> vol.Schema:
+    """Return the update interval form, suggesting the default of the connection.
+
+    A set option replaces the suggested default (suggested values of the flow).
+    """
+    default = int(default_scan_interval(handler.options).total_seconds())
+    return vol.Schema(
+        {
+            vol.Optional(
+                CONF_SCAN_INTERVAL, description={"suggested_value": default}
+            ): NumberSelector(
+                NumberSelectorConfig(
+                    min=SCAN_INTERVAL_MIN,
+                    max=SCAN_INTERVAL_MAX,
+                    step=1,
+                    unit_of_measurement="s",
+                    mode=NumberSelectorMode.BOX,
+                )
+            ),
+        }
+    )
+
+
+async def validate_polling(
+    handler: SchemaCommonFlowHandler, user_input: dict[str, Any]
+) -> dict[str, Any]:
+    """Store the interval in whole seconds.
+
+    An empty field leaves the key out, the flow removes it: the default applies.
+    """
+    if (seconds := user_input.get(CONF_SCAN_INTERVAL)) is not None:
+        user_input[CONF_SCAN_INTERVAL] = int(seconds)
+    return user_input
+
+
 OPTIONS_FLOW = {
     "init": SchemaFlowMenuStep(
-        ["add_entity", "select_edit_entity", "remove_entity", "presence"]
+        ["add_entity", "select_edit_entity", "remove_entity", "presence", "polling"]
     ),
     "presence": SchemaFlowFormStep(
         DATA_SCHEMA_PRESENCE, validate_user_input=validate_presence
+    ),
+    "polling": SchemaFlowFormStep(
+        get_polling_schema, validate_user_input=validate_polling
     ),
     "add_entity": SchemaFlowMenuStep(
         [f"add_{platform}" for platform in CUSTOM_PLATFORMS]

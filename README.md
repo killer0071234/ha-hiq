@@ -305,7 +305,11 @@ data:
   host, every **10 s**. Of the entity variables, only those of enabled
   entities are read. A few variables the integration needs itself are always
   read, such as the program timestamp, and with [Presence](#presence) its
-  settings.
+  settings. To change the interval, open the integration's **Configure** menu,
+  choose **Update interval** and enter 1 to 120 seconds; leave the field empty
+  to go back to the default. With Presence set up, keep it well below the
+  controller's presence timeout (default 300 s), as the signal is sent with
+  every refresh.
 - **Pushed by the controller** (direct connection only). Button presses, scene
   and presence changes arrive at once. After such an event all values are read
   again, at most once a second.
